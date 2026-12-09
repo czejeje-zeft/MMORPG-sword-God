@@ -25,12 +25,16 @@ var local_char_id: String = ""
 func connect_to_server(url: String = "") -> void:
 	if not url.is_empty():
 		server_ws_url = url
+	_ws.inbound_buffer_size = 1048576
+	_ws.outbound_buffer_size = 262144
 	var err := _ws.connect_to_url(server_ws_url)
 	if err != OK:
 		push_warning("Offline sandbox mode (server unreachable at %s)" % server_ws_url)
 
 func connect_voice_relay(char_id: String) -> void:
 	local_char_id = char_id
+	_voice_ws.inbound_buffer_size = 262144
+	_voice_ws.outbound_buffer_size = 262144
 	var vurl := "%s?char_id=%s" % [voice_ws_base, char_id]
 	var err := _voice_ws.connect_to_url(vurl)
 	if err == OK:

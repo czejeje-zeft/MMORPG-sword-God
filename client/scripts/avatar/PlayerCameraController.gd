@@ -49,25 +49,58 @@ func _ready() -> void:
 	_camera.current = true
 	_spring_arm.add_child(_camera)
 
-	# 3D FPP Arms & Sword Viewmodel (visible only in True FPP mode)
+	# Detailed 3D FPP Gloved Hand + Gold Crossguard Sword Viewmodel (visible only in True FPP mode)
 	_fpp_viewmodel = Node3D.new()
 	_fpp_viewmodel.visible = false
 	_camera.add_child(_fpp_viewmodel)
 
-	_fpp_sword = MeshInstance3D.new()
-	var bmesh := BoxMesh.new()
-	bmesh.size = Vector3(0.045, 0.85, 0.08)
-	_fpp_sword.mesh = bmesh
-	_fpp_sword.position = Vector3(0.38, -0.30, -0.62)
-	_fpp_sword.rotation_degrees = Vector3(-28.0, 14.0, -12.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.86, 0.90, 0.96)
-	bmat.metallic = 0.90
-	bmat.roughness = 0.16
-	_fpp_sword.material_override = bmat
-	_fpp_viewmodel.add_child(_fpp_sword)
+	var sword_root := Node3D.new()
+	sword_root.position = Vector3(0.42, -0.34, -0.62)
+	sword_root.rotation_degrees = Vector3(-24.0, 14.0, -10.0)
+	_fpp_viewmodel.add_child(sword_root)
 
-	position = Vector3(0.0, WorldHeight.height_at(0.0, 0.0), 0.0)
+	var grip_m := StandardMaterial3D.new()
+	grip_m.albedo_color = Color(0.22, 0.14, 0.09)
+	grip_m.roughness = 0.75
+	var guard_m := StandardMaterial3D.new()
+	guard_m.albedo_color = Color(0.86, 0.68, 0.24)
+	guard_m.metallic = 0.85
+	guard_m.roughness = 0.25
+	var blade_m := StandardMaterial3D.new()
+	blade_m.albedo_color = Color(0.86, 0.90, 0.96)
+	blade_m.metallic = 0.92
+	blade_m.roughness = 0.14
+
+	var hand_mi := MeshInstance3D.new()
+	var hbox := BoxMesh.new()
+	hbox.size = Vector3(0.11, 0.14, 0.26)
+	hand_mi.mesh = hbox
+	hand_mi.position = Vector3(0.0, -0.10, 0.08)
+	hand_mi.material_override = grip_m
+	sword_root.add_child(hand_mi)
+
+	var guard_mi := MeshInstance3D.new()
+	var gbox := BoxMesh.new()
+	gbox.size = Vector3(0.24, 0.032, 0.05)
+	guard_mi.mesh = gbox
+	guard_mi.position = Vector3(0.0, 0.03, 0.0)
+	guard_mi.material_override = guard_m
+	sword_root.add_child(guard_mi)
+
+	var blade_mi := MeshInstance3D.new()
+	var bmesh := BoxMesh.new()
+	bmesh.size = Vector3(0.048, 0.86, 0.018)
+	blade_mi.mesh = bmesh
+	blade_mi.position = Vector3(0.0, 0.47, 0.0)
+	blade_mi.material_override = blade_m
+	sword_root.add_child(blade_mi)
+	_fpp_sword = blade_mi
+
+	position = Vector3(0.0, WorldHeight.height_at(0.0, -26.0), -26.0)
+	_yaw = PI
+	_pitch = -0.14
+	_cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+	_avatar.rotation.y = _yaw
 
 func avatar() -> CharacterAvatar:
 	return _avatar

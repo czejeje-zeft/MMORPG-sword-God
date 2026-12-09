@@ -1,9 +1,8 @@
 class_name CharacterCreatorUI
 extends CanvasLayer
 
-## One-Time Character Creation Studio.
-## Appearance, Height, Birthmark & Innate Natural Trait are permanently locked on confirmation
-## (later changes happen strictly through 9 physical outfit/armor/weapon layers!).
+## Sleek One-Time Character Creation Studio docked cleanly on the right side
+## so you see your live 3D anime-fantasy avatar standing in sunlit Desa Pemula!
 
 signal character_submitted(payload: Dictionary)
 
@@ -45,29 +44,37 @@ func _ready() -> void:
 	_build_ui()
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.07, 0.12, 0.86)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-
+	# Right-docked glass panel leaving the sunlit 3D village & avatar unobstructed on the left!
 	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.custom_minimum_size = Vector2(460, 440)
-	_panel.position = Vector2(-230, -220)
-	bg.add_child(_panel)
+	_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_panel.offset_left = -450.0
+	_panel.offset_right = -36.0
+	_panel.offset_top = -245.0
+	_panel.offset_bottom = 245.0
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.08, 0.14, 0.88)
+	style.border_color = Color(0.84, 0.68, 0.34, 0.85)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(22)
+	_panel.add_theme_stylebox_override("panel", style)
+	add_child(_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 12)
 	_panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "SWORD GOD ONLINE — ONE-TIME CHARACTER BIRTH"
+	title.text = "SWORD GOD ONLINE  |  CHARACTER BIRTH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.modulate = Color(0.98, 0.86, 0.56)
 	vbox.add_child(title)
 
 	var warn := Label.new()
-	warn.text = "Locked permanently after birth. Only outfits & weapons change in-world. Death is permanent."
+	warn.text = "One-time permanent identity. Only outfits & weapons change in-world. Death is permanent."
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD
+	warn.modulate = Color(0.82, 0.86, 0.94)
 	vbox.add_child(warn)
 
 	_name_input = LineEdit.new()
@@ -86,7 +93,7 @@ func _build_ui() -> void:
 
 	_birthmark_opt = OptionButton.new()
 	for bm in BIRTHMARKS:
-		_birthmark_opt.add_item("Mark: " + bm)
+		_birthmark_opt.add_item("Distinctive Mark: " + bm)
 	vbox.add_child(_birthmark_opt)
 
 	_height_label = Label.new()
@@ -102,6 +109,7 @@ func _build_ui() -> void:
 
 	_submit_btn = Button.new()
 	_submit_btn.text = "Enter Desa Pemula (Lock Identity Forever)"
+	_submit_btn.custom_minimum_size = Vector2(0, 42)
 	_submit_btn.pressed.connect(_on_submit)
 	vbox.add_child(_submit_btn)
 

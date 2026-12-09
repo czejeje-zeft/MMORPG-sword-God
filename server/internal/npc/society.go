@@ -196,6 +196,18 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 				tgt[itemID] = qty
 			}
 
+			startX, startZ := work.X, work.Z
+			// Place some elders, town criers, and patrol Knights right around Central Plaza & Restaurant for immediate bustling life!
+			if sp.role == RoleElderHomemaker && k < 5 {
+				startX = -32.0 + float64(k)*16.0
+				startZ = -12.0 + float64((k%2)*24)
+			} else if sp.role == RoleKnightPatrol && k < 4 {
+				startX = -22.0 + float64(k)*15.0
+				startZ = 18.0
+			} else if sp.role == RoleSchoolChild && k < 6 {
+				startX = -65.0 + float64(k)*10.0
+				startZ = 42.0
+			}
 			r := &Resident{
 				ID:          npcID,
 				Name:        fmt.Sprintf("%s %s", firstNames[idx%len(firstNames)], familyNames[(hh-1)%len(familyNames)]),
@@ -207,9 +219,9 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 				WalletID:    walletID,
 				HomePos:     home,
 				WorkPos:     work,
-				X:           home.X,
-				Y:           home.Y,
-				Z:           home.Z,
+				X:           startX,
+				Y:           world.HeightAt(startX, startZ),
+				Z:           startZ,
 				TargetX:     work.X,
 				TargetZ:     work.Z,
 				Activity:    ActWorking,
@@ -233,6 +245,14 @@ func (s *Society) Count() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.residents)
+}
+
+// Get returns a single living resident by ID.
+func (s *Society) Get(id string) (*Resident, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	r, ok := s.byID[id]
+	return r, ok
 }
 
 // Residents returns a snapshot slice of all residents for witness/AI/network inspection.

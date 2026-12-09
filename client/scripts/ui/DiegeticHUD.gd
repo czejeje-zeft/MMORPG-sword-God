@@ -26,45 +26,56 @@ func _ready() -> void:
 func _build_minimalist_hud() -> void:
 	# Top-center compact location & world clock strip
 	_biome_label = Label.new()
-	_biome_label.text = "Desa Pemula  |  Day 1  06:30  |  CLEAR"
+	_biome_label.text = "Desa Pemula  |  Day 1  10:30  |  CLEAR"
 	_biome_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_biome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_biome_label.offset_top = 12.0
+	_biome_label.offset_top = 14.0
+	_biome_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_biome_label.add_theme_constant_override("shadow_outline_size", 4)
 	add_child(_biome_label)
 
 	# Bottom-left sleek biological vitals (no permanent keybind walls)
 	var vitals := VBoxContainer.new()
 	vitals.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	vitals.offset_left = 20.0
+	vitals.offset_left = 22.0
 	vitals.offset_top = -126.0
-	vitals.offset_right = 260.0
+	vitals.offset_right = 262.0
 	vitals.offset_bottom = -20.0
-	vitals.add_theme_constant_override("separation", 5)
+	vitals.add_theme_constant_override("separation", 6)
 	add_child(vitals)
 
-	_hp_bar = _make_bar(vitals, Color(0.84, 0.22, 0.24), 100.0)
-	_stamina_bar = _make_bar(vitals, Color(0.24, 0.76, 0.42), 100.0)
-	_energy_bar = _make_bar(vitals, Color(0.26, 0.64, 0.94), 100.0)
-	_hunger_bar = _make_bar(vitals, Color(0.88, 0.64, 0.22), 100.0)
+	_hp_bar = _make_bar(vitals, Color(0.90, 0.24, 0.26), 100.0)
+	_stamina_bar = _make_bar(vitals, Color(0.24, 0.82, 0.44), 100.0)
+	_energy_bar = _make_bar(vitals, Color(0.28, 0.70, 0.98), 100.0)
+	_hunger_bar = _make_bar(vitals, Color(0.94, 0.68, 0.22), 100.0)
 
 	# Bottom-right subtle Live Voice status indicator (cyan social / pulsing red COMBAT HOT-MIC)
 	_voice_badge = Label.new()
 	_voice_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_voice_badge.offset_left = -280.0
+	_voice_badge.offset_left = -320.0
 	_voice_badge.offset_top = -54.0
-	_voice_badge.offset_right = -20.0
+	_voice_badge.offset_right = -24.0
 	_voice_badge.offset_bottom = -20.0
 	_voice_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_voice_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.90))
+	_voice_badge.add_theme_constant_override("shadow_outline_size", 5)
 	_voice_badge.visible = false
 	add_child(_voice_badge)
 
 	# Top-right Universal Open-World "Request to Talk / Join Table" Toast Popup
 	_talk_toast = PanelContainer.new()
 	_talk_toast.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_talk_toast.offset_left = -360.0
+	_talk_toast.offset_left = -380.0
 	_talk_toast.offset_top = 52.0
-	_talk_toast.offset_right = -20.0
-	_talk_toast.offset_bottom = 132.0
+	_talk_toast.offset_right = -22.0
+	_talk_toast.offset_bottom = 148.0
+	var toast_style := StyleBoxFlat.new()
+	toast_style.bg_color = Color(0.06, 0.09, 0.16, 0.92)
+	toast_style.border_color = Color(0.32, 0.78, 0.96, 0.90)
+	toast_style.set_border_width_all(2)
+	toast_style.set_corner_radius_all(10)
+	toast_style.set_content_margin_all(14)
+	_talk_toast.add_theme_stylebox_override("panel", toast_style)
 	_talk_toast.visible = false
 	add_child(_talk_toast)
 

@@ -226,12 +226,44 @@ func (g *GameServer) broadcastSnapshots(tick uint64, clk world.ClockSnapshot) {
 			continue
 		}
 		nearby := g.Grid.QueryRadius(body.X, body.Z, world.DefaultSyncRadius, 0)
+		rich := make([]map[string]any, 0, len(nearby))
+		for _, n := range nearby {
+			entry := map[string]any{
+				"ID":   n.ID,
+				"Kind": n.Kind,
+				"X":    n.X,
+				"Z":    n.Z,
+			}
+			switch n.Kind {
+			case world.EntityNPC:
+				if r, ok := g.Society.Get(n.ID); ok {
+					entry["Name"] = r.Name
+					entry["Role"] = string(r.Role)
+					entry["IsChild"] = r.IsChild
+					entry["IsKnight"] = r.IsKnight
+					entry["Yaw"] = r.Yaw
+				}
+			case world.EntityMonster:
+				if m, ok := g.Monsters.Get(n.ID); ok {
+					entry["Name"] = m.Spec.Name
+					entry["Species"] = m.Spec.ID
+					entry["Yaw"] = m.Yaw
+				}
+			case world.EntityPlayer:
+				if p, ok := g.players[n.ID]; ok {
+					entry["Name"] = p.Name
+					entry["Flag"] = string(g.Law.FlagOf(n.ID))
+					entry["Yaw"] = p.Yaw
+				}
+			}
+			rich = append(rich, entry)
+		}
 		sess.sendJSON("S_WORLD_SNAPSHOT", map[string]any{
-			"tick":          tick,
-			"world_time":    clk,
-			"self":          body,
-			"nearby_count":  len(nearby),
-			"nearby":        nearby,
+			"tick":         tick,
+			"world_time":   clk,
+			"self":         body,
+			"nearby_count": len(rich),
+			"nearby":       rich,
 		})
 	}
 }

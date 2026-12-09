@@ -47,15 +47,23 @@ func _ready() -> void:
 
 	_net.connect_to_server()
 
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--verify-tour="):
+			var tour_script: Script = load("res://scripts/VerifyTour.gd")
+			var tour: Node = tour_script.new()
+			add_child(tour)
+			tour.call("start", self, arg.substr(14))
+			break
+
 func _on_character_created(payload: Dictionary) -> void:
 	_player.avatar().apply_locked_appearance(payload.get("appearance", {}))
-	_player.avatar().set_identity("local", str(payload.get("name", "Wanderer")), "LAWFUL")
+	_player.avatar().set_character_identity("local", str(payload.get("name", "Wanderer")), "LAWFUL")
 	_net.send_op("C_CREATE_CHARACTER", payload)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _on_server_welcome(data: Dictionary) -> void:
 	var ch: Dictionary = data.get("character", {})
-	_player.avatar().set_identity(str(ch.get("id", "")), str(ch.get("name", "")), str(ch.get("criminal_flag", "LAWFUL")))
+	_player.avatar().set_character_identity(str(ch.get("id", "")), str(ch.get("name", "")), str(ch.get("criminal_flag", "LAWFUL")))
 
 func _on_player_move_input(dir_x: float, dir_z: float, yaw: float, sprint: bool) -> void:
 	_streamer.update_around(_player.global_position)
@@ -112,12 +120,23 @@ func _on_world_snapshot(snap: Dictionary) -> void:
 			avatar = _remote_entities[eid]
 		else:
 			avatar = CharacterAvatar.new()
-			avatar.set_identity(eid, eid, "LAWFUL")
 			add_child(avatar)
+			var kind: int = int(item.get("Kind", 1))
+			var dname: String = str(item.get("Name", eid))
+			if kind == 2:
+				avatar.apply_npc_role_style(str(item.get("Role", "")), bool(item.get("IsChild", false)), bool(item.get("IsKnight", false)))
+				avatar.set_character_identity(eid, dname, "NPC")
+			elif kind == 3:
+				avatar.convert_to_monster_silhouette(str(item.get("Species", "boar")))
+				avatar.set_character_identity(eid, dname, "MONSTER")
+			else:
+				avatar.set_character_identity(eid, dname, str(item.get("Flag", "LAWFUL")))
 			_remote_entities[eid] = avatar
 		var ex: float = float(item.get("X", 0.0))
 		var ez: float = float(item.get("Z", 0.0))
-		avatar.global_position = avatar.global_position.lerp(Vector3(ex, WorldHeight.height_at(ex, ez), ez), 0.35)
+		avatar.global_position = avatar.global_position.lerp(Vector3(ex, WorldHeight.height_at(ex, ez), ez), 0.55)
+		if item.has("Yaw"):
+			avatar.rotation.y = float(item["Yaw"])
 
 	for old_id in _remote_entities.keys():
 		if not seen.has(old_id):
