@@ -2,34 +2,71 @@
 
 An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)* — built for smooth 60 FPS performance in modern browsers using **Three.js**, **TypeScript**, **Vite**, and an optional **Node.js WebSocket Multiplayer Server**.
 
-> **Project Status**: **Schedule 0 — Master Planning & Architecture Complete**
-> Follow the development milestones across the `docs/` specifications.
+> **Project Status**: **All Schedules (0–4) Complete & Verified**
 
 ---
 
-## Core Highlights
+## Key Features Implemented
 
-- **3D Open-World Aincrad-Inspired Realm (512m × 512m)**:
-  - **Town of Beginnings (*Sword Haven*)**: Cobblestone central plaza, Monument of Life fountain, Safe Zone barrier, Blacksmith Forge, Guild Tavern, Potion Shop, and **enterable 3D Houses** including an upgradable **Player Home**.
-  - **Whispering Pine & Ancient Oak Forest**: Dense instanced foliage, spirit shrine, fallen logs, kobold camps, and forest clearings.
-  - **Crystal Lake & Winding River**: Animated water shaders, stone bridges, waterfall cliffs, wooden docks, and swimming mechanics.
-  - **Obsidian Highlands & Grand Boss Citadel**: Towering spire housing Floor 1 Boss *Illfang the Kobold Lord*.
-  - **Dynamic Day/Night Skybox**: Floating Aincrad-inspired sky castle silhouette, sunrise/sunset lighting, and glowing town lanterns at dusk.
+- **3D Open-World Aincrad Realm (512m × 512m)**:
+  - **Town of Beginnings (*Sword Haven*)**: Cobblestone central plaza, Monument of Life fountain, Safe Zone barrier (`r = 50m`), Blacksmith Forge, Merchant Shop, Adventurer Guild Tavern, Citizen Cottages, Watchtowers & Gates, plus an **Enterable Player House** (`-28, 22`) with Bed (heal & save), Storage Chest, and Wardrobe Mirror!
+  - **Whispering Pine & Ancient Oak Forest**: Instanced pine & broadleaf/spirit trees, swaying wind grass, and Ranger Outpost.
+  - **Crystal Lake & Winding River**: Analytical riverbed & basin with animated water waves, rotating Riverside Watermill, Fishing Pier + Rowboat, Waterfall cliff, and two **Stone Arch Bridges** plus full swimming physics.
+  - **Sunken Ruins, Obsidian Highlands & Grand Labyrinth Citadel**: Towering boss arena housing Floor 1 Boss **Illfang the Kobold Lord**.
+  - **Dynamic Day/Night Skybox**: Floating Aincrad Floor 2 sky island, stars at dusk/night, and glowing town lanterns.
 - **12 Playable Character Archetypes + Deep Modular 3D Customization**:
-  - Exceeds 10 base presets (*Black Swordsman, Lightning Rapier, Crimson Paladin, Emerald Ranger, Katana Ronin, Dawn Cleric, Shadow Assassin, Valkyrie Lancer, Berserker Axe, Crystal Spellblade, Golden Commander, Sky Wanderer*).
-  - Full modular 3D avatar studio: body build, 10 hairstyles, face/eye styles, 8 armor sets, cloaks/headgear, custom RGB/HSL armor dyes, and visible equipped weapons/shields/artifacts.
-  - Live AI MMORPG adventurers roam the open world, battle monsters, gather in town, and join your **Party ("Switch!" combo system)**.
-- **24 Distinct 3D Monster Species + Field Mini-Bosses + Floor 1 Boss**:
-  - Exceeds 20 unique monsters across 5 difficulty tiers with custom 3D rigs, attack telegraphs, aggro leashing, and biome spawns.
-- **18 Weapons, 12 Equippable Artifacts, Real 3D Mob Loot Drops**:
-  - Monsters shatter into SAO-style polygon shards and drop physical glowing loot crystals/chests in the world.
-  - Artifacts grant passive/active relic effects (e.g., *Phoenix Tear Auto-Revive*, *Thunderclap Signet*, *Vampiric Fang*, *Windstrider Feather*) and render floating orbital/talisman VFX.
-- **Smooth Performance Architecture**:
-  - `InstancedMesh` rendering for trees, grass, rocks, and props; spatial grid $O(1)$ lookups; pre-allocated object pools (zero GC stutter); LOD AI throttling; and configurable Low/Medium/High quality presets.
+  - Pick from 12 Hero Presets (*Kuroha, Ashelia, Kaelen, Silvia, Ryuji, Lyra, Vexen, Freya, Thorne, Iris, Aegis, Sora*) and customize body build, 10 hairstyles, hair/skin/eye colors, 8 armor sets, 3-channel RGB dyes, headgear, and back accessories in the live 3D **Avatar Studio**.
+  - **14 Living AI Adventurers** patrol the world and can join your **Party (`[R]` Switch! combo attack)**.
+- **24 Distinct 3D Monster Species + Boss Phases**:
+  - Tier 1–4 monsters across Meadows, Forest, Lake, Ruins, and Highlands, plus Mini-Bosses (*Nepenthes Queen*, *Nicholas the Frost Sentinel*) and 3-Bar SAO Boss **Illfang the Kobold Lord** (draws his glowing Nodachi Katana in Phase 3!).
+- **18 Weapons, 12 Equippable Artifacts, 3D Loot Drops & Blacksmith `+1..+10`**:
+  - Monsters burst into SAO polygon shards and drop glowing 3D loot beams (`Col`, `Materials`, `Potions`, `Weapons`, `Artifacts`).
+  - Unlock **Dual Blades (`Starburst Stream`)** at Level 10 or by owning *Elucidator* + *Dark Repulser*.
+- **Story Quests, Guild Bounties, Web Audio SFX & Optional Multiplayer**:
+  - 6 Main Floor Quests + Repeatable Guild Bounty, procedural Web Audio SFX (`Mute/Unmute`), World Chat (`[Enter]`), `localStorage` save persistence, and optional WebSocket server (`npm run server`).
 
 ---
 
-## Planning Documentation Index
+## Quick Start
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Run in development mode
+npm run dev
+
+# 3. Optional: Launch Multiplayer WebSocket sync server (port 3001)
+npm run server
+
+# 4. Run unit tests & production build check
+npm test
+npm run build
+```
+
+---
+
+## Controls
+
+| Action | Input |
+| :--- | :--- |
+| Move / Sprint | `W` `A` `S` `D` / `Shift` |
+| Dodge Roll | Tap `Shift` |
+| Jump / Swim Up | `Space` |
+| Light Attack (3-Hit Combo) | `Left Click` or `J` |
+| Guard / Timed Parry | Hold `Right Click` or `K` |
+| Sword Skills 1–4 | `1`, `2`, `3`, `4` |
+| Target Lock-On | `Tab` or `T` |
+| Party Switch! Attack | `R` |
+| Interact / Pickup Loot | `F` |
+| Potion / Teleport Crystal | `5` / `6` |
+| Panels (Gear, Map, Quests, Avatar) | `I`, `M`, `L`, `C` |
+| Toggle Mouse-Lock Action Cam | `V` (or Right-Drag / `Q` `E` to orbit) |
+| World Chat | `Enter` |
+
+---
+
+## Planning Documentation (`docs/`)
 
 | Document | Contents |
 | :--- | :--- |
@@ -40,13 +77,3 @@ An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)*
 | [05 — Weapons, Artifacts & Economy](docs/05_WEAPONS_ARTIFACTS_ECONOMY.md) | 18 weapons, 12 artifacts, drop tables, Blacksmith +1..+10, quests, player housing |
 | [06 — Architecture & Performance](docs/06_ARCHITECTURE_AND_PERFORMANCE.md) | Folder structure, 60 FPS instancing/pooling budgets, spatial grid, WebSocket multiplayer |
 | [07 — Plan Review & Schedule](docs/07_PLAN_REVIEW_AND_SCHEDULE.md) | Critical design self-audit, revisions applied before coding, & GitHub push schedule |
-
----
-
-## Milestone Schedule
-
-1. **Schedule 0 (Current)**: Complete Game Plan, Flowcharts, World/Avatar/Bestiary Specs, Self-Review & Revision -> GitHub Push
-2. **Schedule 1**: Core Engine, Deterministic 3D World (Terrain, River, Lake, Forest, Town, Enterable Houses), Water/Skybox & FPS Pipeline -> GitHub Push
-3. **Schedule 2**: Modular 3D Avatar Rig, 12 Base Characters, Full Customization Studio, Swimming/Interiors, AI MMORPG Players & Party System -> GitHub Push
-4. **Schedule 3**: 24 Monsters + Floor Boss, Spatial Combat, Sword Skills & Parry, 18 Weapons, 12 Artifacts, 3D Loot Drops & Upgrade Forge -> GitHub Push
-5. **Schedule 4**: Quests, Economy, Player House Gameplay, Web Audio SFX/BGM, Optional WebSocket Multiplayer, Save System & Automated Tests -> GitHub Push

@@ -794,3 +794,47 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* Schedule 4 Chat Input & Victory Banner */
+.chat-box-wrap {
+  position: fixed;
+  bottom: 18px;
+  left: 14px;
+  width: 315px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-feed-inner {
+  max-height: 125px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.chat-input {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 198, 226, 0.28);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--text-main);
+  font-size: 12px;
+  user-select: text;
+}
+
+.victory-banner {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 20px 36px;
+  text-align: center;
+  z-index: 60;
+  border: 2px solid var(--accent-amber);
+  background: rgba(10, 17, 28, 0.92);
+}

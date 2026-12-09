@@ -46,7 +46,8 @@ export class CombatSystem {
     private readonly inventory: InventorySystem,
     private readonly loot: LootAndVfxManager,
     private readonly onLog: (msg: string, color?: string) => void,
-    private readonly onKill: (mob: MonsterInstance, isLastAttackBoss: boolean) => void
+    private readonly onKill: (mob: MonsterInstance, isLastAttackBoss: boolean) => void,
+    private readonly onSfx?: (sfx: 'slash' | 'skill' | 'parry' | 'levelup') => void
   ) {
     const stats = this.inventory.computeStats();
     this.hp = stats.maxHp;
@@ -126,6 +127,7 @@ export class CombatSystem {
 
     const animName = this.comboStep === 1 ? 'attack1' : this.comboStep === 2 ? 'attack2' : 'attack3';
     player.animator.triggerAction(animName, 0.34);
+    this.onSfx?.('slash');
 
     // Snap facing toward locked target or closest mob in front
     this.faceTargetOrNearest(player, monsters, mainDef.reach + 1.5);
@@ -168,6 +170,7 @@ export class CombatSystem {
     // Color slash arc
     (player.joints.slashArc.material as THREE.MeshBasicMaterial).color.set(skill.trailColor);
     player.animator.triggerAction('skill', 0.48);
+    this.onSfx?.('skill');
 
     const switchBoost = this.switchBonusTimer > 0 ? 1.35 : 1.0;
     if (this.switchBonusTimer > 0) {
@@ -317,6 +320,7 @@ export class CombatSystem {
       const newStats = this.inventory.computeStats();
       this.hp = newStats.maxHp;
       this.sp = newStats.maxSp;
+      this.onSfx?.('levelup');
       this.onLog(`LEVEL UP! Reached Level ${this.inventory.level}! Max HP & ATK increased!`, '#fbbf24');
     }
 
@@ -347,6 +351,7 @@ export class CombatSystem {
       m.state = 'staggered';
       m.stateTimer = 2.2;
       this.sp = Math.min(stats.maxSp, this.sp + 22);
+      this.onSfx?.('parry');
       this.spawnFloatingText('PARRY!', '#fbbf24', player.pos.x, player.pos.y + 2.2, player.pos.z);
       this.onLog(`Timed Parry! ${m.def.name} staggered (+1.5x DMG)!`, '#fbbf24');
       return;

@@ -11,11 +11,15 @@ export interface HudCallbacks {
   onUsePotion: () => void;
   onUseTeleport: () => void;
   onSwitchAlly: () => void;
+  onLockTarget: () => void;
   onOpenPanel: (tab: 'inventory' | 'forge' | 'map' | 'bestiary' | 'quests' | 'shop' | 'house') => void;
   onOpenStudio: () => void;
   onToggleTime: () => void;
   onCycleQuality: () => QualityPreset;
   onToggleCamLock: () => void;
+  onToggleMute: () => boolean;
+  onSendChat: (text: string) => void;
+  onConnectMp: () => void;
 }
 
 export class HudManager {
@@ -45,6 +49,7 @@ export class HudManager {
 
   readonly promptEl: HTMLDivElement;
   readonly chatEl: HTMLDivElement;
+  readonly chatInput: HTMLInputElement;
   readonly partyEl: HTMLDivElement;
   readonly perfEl: HTMLDivElement;
 
@@ -78,6 +83,8 @@ export class HudManager {
           <button class="sao-btn" id="hud-btn-time">Day/Dusk</button>
           <button class="sao-btn" id="hud-btn-qual">Qual: Med</button>
           <button class="sao-btn" id="hud-btn-cam">[V] Cam</button>
+          <button class="sao-btn" id="hud-btn-mute">Sound: ON</button>
+          <button class="sao-btn" id="hud-btn-mp">Join MP</button>
         </div>
 
         <div class="sao-panel target-unit-box" id="hud-target-box" style="display:none">
@@ -105,7 +112,10 @@ export class HudManager {
       <div class="sao-panel prompt-banner" id="hud-prompt"></div>
 
       <!-- Bottom Left: Chat & Combat Log -->
-      <div class="sao-panel chat-feed" id="hud-chat"></div>
+      <div class="sao-panel chat-box-wrap interactive">
+        <div class="chat-feed-inner" id="hud-chat"></div>
+        <input type="text" id="hud-chat-input" class="chat-input" maxlength="100" placeholder="Press [Enter] to chat..." />
+      </div>
 
       <!-- Bottom Center: Sword Skills & Menu Bar -->
       <div class="sao-panel skill-hotbar interactive">
@@ -114,6 +124,7 @@ export class HudManager {
         <button class="skill-slot" data-skill="2" id="sk-2"><span class="sk-key">3</span><span class="sk-name">Vorpal</span><span class="sk-cd"></span></button>
         <button class="skill-slot" data-skill="3" id="sk-3"><span class="sk-key">4</span><span class="sk-name">Nova</span><span class="sk-cd"></span></button>
         <div class="hotbar-sep"></div>
+        <button class="skill-slot util" id="sk-lock"><span class="sk-key">T</span><span class="sk-name">Lock</span></button>
         <button class="skill-slot util" id="sk-switch"><span class="sk-key">R</span><span class="sk-name">Switch!</span></button>
         <button class="skill-slot util" id="sk-pot"><span class="sk-key">5</span><span class="sk-name">Potion</span><span class="sk-qty" id="qty-pot">4</span></button>
         <button class="skill-slot util" id="sk-tp"><span class="sk-key">6</span><span class="sk-name">TP</span><span class="sk-qty" id="qty-tp">2</span></button>
@@ -149,6 +160,7 @@ export class HudManager {
     this.zoneLabel = this.root.querySelector('#hud-zone')!;
     this.promptEl = this.root.querySelector('#hud-prompt')!;
     this.chatEl = this.root.querySelector('#hud-chat')!;
+    this.chatInput = this.root.querySelector('#hud-chat-input') as HTMLInputElement;
     this.partyEl = this.root.querySelector('#hud-party')!;
     this.perfEl = this.root.querySelector('#hud-perf')!;
     this.potionCountEl = this.root.querySelector('#qty-pot')!;
@@ -163,6 +175,7 @@ export class HudManager {
       this.skillBtns.push(btn);
     }
 
+    this.root.querySelector('#sk-lock')?.addEventListener('click', this.cb.onLockTarget);
     this.root.querySelector('#sk-switch')?.addEventListener('click', this.cb.onSwitchAlly);
     this.root.querySelector('#sk-pot')?.addEventListener('click', this.cb.onUsePotion);
     this.root.querySelector('#sk-tp')?.addEventListener('click', this.cb.onUseTeleport);
@@ -174,10 +187,32 @@ export class HudManager {
     this.root.querySelector('#hud-btn-time')?.addEventListener('click', this.cb.onToggleTime);
     this.root.querySelector('#hud-btn-cam')?.addEventListener('click', this.cb.onToggleCamLock);
 
+    const muteBtn = this.root.querySelector('#hud-btn-mute') as HTMLButtonElement;
+    muteBtn.addEventListener('click', () => {
+      const muted = this.cb.onToggleMute();
+      muteBtn.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+    });
+
+    this.root.querySelector('#hud-btn-mp')?.addEventListener('click', () => this.cb.onConnectMp());
+
     const qualBtn = this.root.querySelector('#hud-btn-qual') as HTMLButtonElement;
     qualBtn.addEventListener('click', () => {
       const next = this.cb.onCycleQuality();
       qualBtn.textContent = `Qual: ${next.slice(0, 3).toUpperCase()}`;
+    });
+
+    this.chatInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        const val = this.chatInput.value.trim();
+        if (val) {
+          this.cb.onSendChat(val);
+          this.chatInput.value = '';
+        }
+        this.chatInput.blur();
+      } else if (e.key === 'Escape') {
+        this.chatInput.blur();
+      }
     });
   }
 
