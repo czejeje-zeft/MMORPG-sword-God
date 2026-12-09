@@ -3,6 +3,7 @@ import {
   BRIDGES,
   CITADEL_CENTER,
   LAKE_CENTER,
+  TOWN_SAFE_RADIUS,
   WATER_LEVEL,
   getBiomeAt,
   getRiverCenterX,
@@ -11,6 +12,9 @@ import {
   isSafeZone,
 } from '../src/world/terrainMath';
 import { CollisionWorld } from '../src/core/SpatialGrid';
+import { WORLD_SPAWNS } from '../src/entities/MonsterEntity';
+import { MONSTERS_BY_ID } from '../src/data/monsters';
+import { AI_SPAWN_ROUTES } from '../src/entities/AIAdventurer';
 
 describe('Schedule 1: Terrain Math & Spatial Collisions', () => {
   it('keeps Town of Beginnings flat at 4.0m inside safe zone', () => {
@@ -70,5 +74,20 @@ describe('Schedule 1: Terrain Math & Spatial Collisions', () => {
 
     // Interior floor elevates cleanly above ground
     expect(getWalkableHeight(-28, 22)).toBeCloseTo(4.22, 2);
+  });
+
+  it('places all 48 monster spawns safely outside Town and keeps non-aquatic mobs & AI on dry ground', () => {
+    for (const sp of WORLD_SPAWNS) {
+      const def = MONSTERS_BY_ID[sp.monsterId];
+      expect(def).toBeDefined();
+      expect(Math.hypot(sp.x, sp.z)).toBeGreaterThan(TOWN_SAFE_RADIUS + 15);
+      const isAquatic = def.archetype === 'turtle' || def.archetype === 'slime' || def.archetype === 'serpent';
+      if (!isAquatic) {
+        expect(getTerrainHeight(sp.x, sp.z)).toBeGreaterThan(WATER_LEVEL - 0.1);
+      }
+    }
+    for (const route of AI_SPAWN_ROUTES) {
+      expect(getWalkableHeight(route.homeX, route.homeZ)).toBeGreaterThan(WATER_LEVEL);
+    }
   });
 });

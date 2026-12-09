@@ -392,14 +392,15 @@ export class PanelsUI {
   }
 
   private renderMap(body: HTMLDivElement): void {
+    // Teleport arrival points offset +3.6m south of each Waystone crystal pillar for unobstructed spawns
     const waystones = [
       { label: 'Sword Haven — Town Fountain (Safe Zone)', x: 0, z: 12 },
       { label: 'Player House Front Porch (-28, 13)', x: -28, z: 13 },
-      { label: 'Emerald Starter Meadows (Lv 1-4)', x: 112, z: 8 },
-      { label: 'Whispering Pine Forest Shrine (Lv 5-9)', x: -145, z: -15 },
-      { label: 'Crystal Lake Shrine Island (Lv 8-13)', x: LAKE_CENTER.x + 4, z: LAKE_CENTER.z - 4 },
+      { label: 'Emerald Starter Meadows (Lv 1-4)', x: 112, z: 11.6 },
+      { label: 'Whispering Pine Forest Shrine (Lv 5-9)', x: -145, z: -11.4 },
+      { label: 'Crystal Lake Shrine Island (Lv 8-13)', x: LAKE_CENTER.x + 4, z: LAKE_CENTER.z - 0.4 },
       { label: 'Sunken Stone Ruins (Lv 11-16)', x: 64, z: 138 },
-      { label: 'Grand Boss Citadel Approach (Lv 14-22)', x: CITADEL_CENTER.x, z: CITADEL_CENTER.z + 42 },
+      { label: 'Grand Boss Citadel Approach (Lv 14-22)', x: CITADEL_CENTER.x, z: CITADEL_CENTER.z + 46.5 },
     ];
     body.innerHTML = `
       <div class="panel-grid-2">
@@ -472,10 +473,13 @@ export class PanelsUI {
   }
 
   private renderHouseChest(body: HTMLDivElement): void {
+    const unequippedBagArts = this.inventory.bagArtifacts.filter(
+      (aid) => this.inventory.equippedArtifacts[0] !== aid && this.inventory.equippedArtifacts[1] !== aid
+    );
     body.innerHTML = `
       <div class="panel-grid-2">
         <div class="panel-col">
-          <h3>Bag Weapons (Store in House)</h3>
+          <h3>Bag Gear &amp; Artifacts (Store in House)</h3>
           <div class="item-list">
             ${this.inventory.bagWeapons
               .filter((w) => w.uid !== this.inventory.equippedMainUid && w.uid !== this.inventory.equippedOffhandUid)
@@ -487,10 +491,19 @@ export class PanelsUI {
                 </div>`;
               })
               .join('')}
+            ${unequippedBagArts
+              .map((aid, idx) => {
+                const a = ARTIFACTS_BY_ID[aid];
+                return `<div class="item-row">
+                  <span style="color:${a ? RARITY_COLORS[a.rarity] : '#fff'}">[Artifact] ${a?.name || aid}</span>
+                  <button class="sao-btn" data-stash-art="${idx}">Stash</button>
+                </div>`;
+              })
+              .join('')}
           </div>
         </div>
         <div class="panel-col">
-          <h3>Player House Storage Chest (${this.inventory.houseWeapons.length})</h3>
+          <h3>Player House Chest (${this.inventory.houseWeapons.length} Wep · ${this.inventory.houseArtifacts.length} Relic)</h3>
           <div class="item-list">
             ${this.inventory.houseWeapons
               .map((ow) => {
@@ -498,6 +511,15 @@ export class PanelsUI {
                 return `<div class="item-row">
                   <span>${w?.name} +${ow.upgradeLevel}</span>
                   <button class="sao-btn primary" data-take="${ow.uid}">Take</button>
+                </div>`;
+              })
+              .join('')}
+            ${this.inventory.houseArtifacts
+              .map((aid, idx) => {
+                const a = ARTIFACTS_BY_ID[aid];
+                return `<div class="item-row">
+                  <span style="color:${a ? RARITY_COLORS[a.rarity] : '#fff'}">[Artifact] ${a?.name || aid}</span>
+                  <button class="sao-btn primary" data-take-art="${idx}">Take</button>
                 </div>`;
               })
               .join('')}
@@ -511,6 +533,7 @@ export class PanelsUI {
         const idx = this.inventory.bagWeapons.findIndex((w) => w.uid === uid);
         if (idx >= 0) {
           this.inventory.houseWeapons.push(this.inventory.bagWeapons.splice(idx, 1)[0]);
+          this.cb.onEquipChanged();
           this.render();
         }
       })
@@ -521,6 +544,28 @@ export class PanelsUI {
         const idx = this.inventory.houseWeapons.findIndex((w) => w.uid === uid);
         if (idx >= 0) {
           this.inventory.bagWeapons.push(this.inventory.houseWeapons.splice(idx, 1)[0]);
+          this.cb.onEquipChanged();
+          this.render();
+        }
+      })
+    );
+    body.querySelectorAll('[data-stash-art]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const aid = unequippedBagArts[Number((b as HTMLButtonElement).dataset.stashArt)];
+        const realIdx = this.inventory.bagArtifacts.indexOf(aid);
+        if (realIdx >= 0) {
+          this.inventory.houseArtifacts.push(this.inventory.bagArtifacts.splice(realIdx, 1)[0]);
+          this.cb.onEquipChanged();
+          this.render();
+        }
+      })
+    );
+    body.querySelectorAll('[data-take-art]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const idx = Number((b as HTMLButtonElement).dataset.takeArt);
+        if (idx >= 0 && idx < this.inventory.houseArtifacts.length) {
+          this.inventory.bagArtifacts.push(this.inventory.houseArtifacts.splice(idx, 1)[0]);
+          this.cb.onEquipChanged();
           this.render();
         }
       })

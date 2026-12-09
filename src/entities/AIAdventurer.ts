@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { CHARACTER_PRESETS, CharacterPreset } from '../data/characters';
 import { WEAPONS_BY_ID } from '../data/weapons';
 import { CollisionWorld } from '../core/SpatialGrid';
-import { getWalkableHeight } from '../world/terrainMath';
+import { getWalkableHeight, isSafeZone } from '../world/terrainMath';
 import { AvatarAnimator } from './AvatarAnimator';
 import { AvatarJoints, createAvatarRig } from './AvatarRig';
+import { MonsterInstance } from './MonsterEntity';
 
 export interface AIPlayerInstance {
   id: string;
@@ -25,11 +26,12 @@ export interface AIPlayerInstance {
   inParty: boolean;
   switchCooldown: number;
   switchBuffTimer: number;
+  attackCooldown: number;
   nameSprite: THREE.Sprite;
   chatLine: string;
 }
 
-const AI_SPAWN_ROUTES: { homeX: number; homeZ: number; patrolR: number; level: number; line: string }[] = [
+export const AI_SPAWN_ROUTES: { homeX: number; homeZ: number; patrolR: number; level: number; line: string }[] = [
   { homeX: -10, homeZ: 6, patrolR: 16, level: 5, line: 'Checking the Blacksmith before heading to the Meadows.' },
   { homeX: 12, homeZ: -10, patrolR: 18, level: 7, line: 'Party up at the Tavern if you are hunting Kobolds!' },
   { homeX: 8, homeZ: 16, patrolR: 14, level: 8, line: 'Stay alert past the East Bridge—boars hit hard at Lv 1!' },
@@ -42,7 +44,7 @@ const AI_SPAWN_ROUTES: { homeX: number; homeZ: number; patrolR: number; level: n
   { homeX: -48, homeZ: 102, patrolR: 16, level: 10, line: 'Crystal Lake island has a Fast-Travel Waystone!' },
   { homeX: 68, homeZ: 128, patrolR: 20, level: 12, line: 'Ruin Stone Golems guard the Sunken Ruins!' },
   { homeX: -8, homeZ: -145, patrolR: 20, level: 15, line: 'Preparing for Illfang the Kobold Lord in the Citadel!' },
-  { homeX: 36, homeZ: -10, patrolR: 12, level: 6, line: 'Press [R] in a party to execute an SAO Switch combo!' },
+  { homeX: 36, homeZ: -10, patrolR: 12, level: 6, line: 'Press [3] Overdrive in a party for an SAO Switch combo!' },
   { homeX: -36, homeZ: 10, patrolR: 12, level: 5, line: 'You can customize your avatar at the Wardrobe Mirror.' },
 ];
 
@@ -116,6 +118,7 @@ export class AIAdventurerManager {
         inParty: false,
         switchCooldown: 0,
         switchBuffTimer: 0,
+        attackCooldown: 0,
         nameSprite: sprite,
         chatLine: route.line,
       });
@@ -174,7 +177,9 @@ export class AIAdventurerManager {
     dt: number,
     playerPos: THREE.Vector3,
     playerYaw: number,
-    collisions: CollisionWorld
+    collisions: CollisionWorld,
+    activeTarget?: MonsterInstance | null,
+    onAllyStrike?: (ally: AIPlayerInstance, mob: MonsterInstance) => void
   ): void {
     let partySlot = 0;
 
@@ -182,6 +187,7 @@ export class AIAdventurerManager {
       const a = this.actors[i];
       if (a.switchCooldown > 0) a.switchCooldown = Math.max(0, a.switchCooldown - dt);
       if (a.switchBuffTimer > 0) a.switchBuffTimer = Math.max(0, a.switchBuffTimer - dt);
+      if (a.attackCooldown > 0) a.attackCooldown = Math.max(0, a.attackCooldown - dt);
 
       const distToPlayerSq = a.pos.distanceToSquared(playerPos);
       // Distance LOD: hide & freeze far away non-party AI actors (> 110m)
@@ -192,18 +198,40 @@ export class AIAdventurerManager {
       a.joints.root.visible = true;
       a.nameSprite.visible = distToPlayerSq < 42 * 42;
 
+      let engagingTarget = false;
       if (a.inParty) {
         const sideOffset = partySlot === 0 ? -2.2 : 2.2;
         partySlot++;
-        const followX = playerPos.x - Math.sin(playerYaw) * 2.6 + Math.cos(playerYaw) * sideOffset;
-        const followZ = playerPos.z - Math.cos(playerYaw) * 2.6 - Math.sin(playerYaw) * sideOffset;
-        if (a.switchBuffTimer <= 0) {
-          a.targetX = followX;
-          a.targetZ = followZ;
-        }
-        // Warp party companion if very far behind (e.g. Fast Travel)
-        if (distToPlayerSq > 48 * 48) {
-          a.pos.set(followX, getWalkableHeight(followX, followZ), followZ);
+
+        const validTarget =
+          activeTarget &&
+          activeTarget.state !== 'dead' &&
+          !isSafeZone(playerPos.x, playerPos.z) &&
+          activeTarget.pos.distanceToSquared(playerPos) <= 22 * 22;
+
+        if (validTarget) {
+          engagingTarget = true;
+          const offAng = sideOffset * 0.45;
+          a.targetX = activeTarget.pos.x + Math.sin(offAng) * 2.1;
+          a.targetZ = activeTarget.pos.z + Math.cos(offAng) * 2.1;
+          const distMob = Math.hypot(activeTarget.pos.x - a.pos.x, activeTarget.pos.z - a.pos.z);
+          if (distMob <= 2.9 + activeTarget.def.scale * 0.5 && a.attackCooldown <= 0) {
+            a.attackCooldown = 1.65;
+            a.yaw = Math.atan2(activeTarget.pos.x - a.pos.x, activeTarget.pos.z - a.pos.z);
+            a.animator.triggerAction('attack1', 0.35);
+            onAllyStrike?.(a, activeTarget);
+          }
+        } else {
+          const followX = playerPos.x - Math.sin(playerYaw) * 2.6 + Math.cos(playerYaw) * sideOffset;
+          const followZ = playerPos.z - Math.cos(playerYaw) * 2.6 - Math.sin(playerYaw) * sideOffset;
+          if (a.switchBuffTimer <= 0) {
+            a.targetX = followX;
+            a.targetZ = followZ;
+          }
+          // Warp party companion if very far behind (e.g. Fast Travel)
+          if (distToPlayerSq > 48 * 48) {
+            a.pos.set(followX, getWalkableHeight(followX, followZ), followZ);
+          }
         }
       }
 
@@ -212,10 +240,10 @@ export class AIAdventurerManager {
       const dist = Math.hypot(dx, dz);
       let moving = false;
 
-      if (dist > (a.inParty ? 1.1 : 0.8)) {
+      if (dist > (engagingTarget ? 0.65 : a.inParty ? 1.1 : 0.8)) {
         moving = true;
         this.tmpDir.set(dx / dist, 0, dz / dist);
-        const speed = a.inParty ? (dist > 6 ? 10.2 : 6.8) : 3.1;
+        const speed = a.inParty ? (dist > 6 || engagingTarget ? 9.8 : 6.8) : 3.1;
         a.pos.x += this.tmpDir.x * speed * dt;
         a.pos.z += this.tmpDir.z * speed * dt;
         collisions.resolveMovement(a.pos, 0.42);

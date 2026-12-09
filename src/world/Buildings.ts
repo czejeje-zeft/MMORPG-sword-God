@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CollisionWorld } from '../core/SpatialGrid';
 import { MaterialBank } from './ProceduralTextures';
+import { WeaponDef, WEAPONS_BY_ID } from '../data/weapons';
+import { buildWeaponMesh, disposeObjectTree } from '../entities/WeaponMesh';
 import {
   BRIDGES,
   CITADEL_CENTER,
@@ -30,6 +32,7 @@ export interface BuiltArchitecture {
   interactables: WorldInteractable[];
   waterwheel: THREE.Group;
   safeZoneRing: THREE.Mesh;
+  updateTrophyWeapon: (weapon: WeaponDef, upgradeLevel?: number) => void;
   update: (dt: number, elapsed: number) => void;
   dispose: () => void;
 }
@@ -198,6 +201,7 @@ export function buildWorldArchitecture(
   // =========================================================
   // 3. PLAYER'S ENTERABLE HOUSE (-28, 22)
   // =========================================================
+  const trophyMount = new THREE.Group();
   const buildEnterablePlayerHouse = (): void => {
     const cx = -28;
     const cz = 22;
@@ -239,12 +243,15 @@ export function buildWorldArchitecture(
     g.add(roof);
     addPart(g, 1.1, 3.2, 1.1, materials.stoneWall, 3.2, 6.2, 2.8);
 
-    // Interior Furnishings (Bed, Storage Chest, Wardrobe Mirror, Hearth, Trophy Sword)
+    // Interior Furnishings (Bed, Storage Chest, Wardrobe Mirror, Hearth, Trophy Sword Wall)
     // Hearth on back wall
     addPart(g, 2.2, 2.4, 1.1, materials.stoneWall, 3.2, 1.3, 4.2);
     addPart(g, 1.1, 0.6, 0.6, materials.emberGlow, 3.2, 0.6, 3.9, false);
-    // Trophy Sword mounted above hearth
-    addPart(g, 1.8, 0.14, 0.08, materials.goldTrim, 3.2, 2.8, 3.6, false);
+    // Trophy Plaque & Dynamic 3D Best Weapon Mount above Hearth
+    addPart(g, 1.9, 0.45, 0.1, materials.darkTimber, 3.2, 2.85, 3.63, false);
+    trophyMount.position.set(3.85, 2.85, 3.52);
+    trophyMount.rotation.z = Math.PI / 2;
+    g.add(trophyMount);
 
     // Bed (left back corner)
     addPart(g, 2.1, 0.55, 3.2, materials.darkTimber, -3.4, 0.45, 3.1);
@@ -264,17 +271,21 @@ export function buildWorldArchitecture(
 
     root.add(g);
 
-    // Segmented Wall Colliders (Leave doorway X in [-1.4..+1.4] open!)
+    // Segmented Wall Colliders (Leave doorway X in [-1.4..+1.4] open!) + Interior Furniture Colliders
     registerBox('ph_back', cx, cz + 5.0, 10.4, 0.55);
     registerBox('ph_left', cx - 5.0, cz, 0.55, 10.4);
     registerBox('ph_right', cx + 5.0, cz, 0.55, 10.4);
     registerBox('ph_front_l', cx - 3.3, cz - 5.0, 3.8, 0.55);
     registerBox('ph_front_r', cx + 3.3, cz - 5.0, 3.8, 0.55);
+    registerBox('ph_hearth', cx + 3.2, cz + 4.2, 2.1, 1.0);
+    registerBox('ph_bed', cx - 3.4, cz + 3.1, 1.9, 3.0);
+    registerBox('ph_chest', cx + 3.6, cz - 1.2, 1.4, 0.85);
+    registerBox('ph_mirror', cx - 3.8, cz - 1.6, 1.4, 0.55);
 
     interactables.push(
-      { id: 'player_bed', label: 'Player Bed (Rest, Full Heal & Save)', action: 'bed_rest', x: cx - 3.4, y: y0 + 0.2, z: cz + 3.1, radius: 2.6 },
-      { id: 'player_chest', label: 'House Storage Chest (Stash Gear)', action: 'house_chest', x: cx + 3.6, y: y0 + 0.2, z: cz - 1.2, radius: 2.5 },
-      { id: 'wardrobe_mirror', label: 'Wardrobe Mirror (Customize Avatar)', action: 'wardrobe_mirror', x: cx - 3.8, y: y0 + 0.2, z: cz - 1.6, radius: 2.6 }
+      { id: 'player_bed', label: 'Player Bed (Rest, Full Heal & Save)', action: 'bed_rest', x: cx - 3.4, y: y0 + 0.2, z: cz + 3.1, radius: 3.1 },
+      { id: 'player_chest', label: 'House Storage Chest (Stash Gear & Relics)', action: 'house_chest', x: cx + 3.6, y: y0 + 0.2, z: cz - 1.2, radius: 2.8 },
+      { id: 'wardrobe_mirror', label: 'Wardrobe Mirror (Customize Avatar)', action: 'wardrobe_mirror', x: cx - 3.8, y: y0 + 0.2, z: cz - 1.6, radius: 2.9 }
     );
   };
   buildEnterablePlayerHouse();
@@ -325,6 +336,8 @@ export function buildWorldArchitecture(
     registerBox('gt_front_l', cx - 4.35, cz + 6.0, 5.7, 0.6);
     registerBox('gt_front_r', cx + 4.35, cz + 6.0, 5.7, 0.6);
     registerBox('gt_counter', cx, cz - 3.5, 6.5, 1.2);
+    registerBox('gt_table_l', cx - 4.0, cz + 1.2, 2.2, 1.4);
+    registerBox('gt_table_r', cx + 4.0, cz + 1.2, 2.2, 1.4);
 
     interactables.push({
       id: 'guild_board',
@@ -582,10 +595,13 @@ export function buildWorldArchitecture(
     spireRoof.position.set(0, 31, -25);
     g.add(spireRoof);
 
-    // Gate Arch Pillars at South Entrance
+    // Gate Arch Pillars at South Entrance + Glowing Boss Braziers
     addPart(g, 3.2, 11, 3.2, materials.citadelStone, -6.5, 5.5, 26);
     addPart(g, 3.2, 11, 3.2, materials.citadelStone, 6.5, 5.5, 26);
     addPart(g, 16.5, 2.2, 3.4, materials.citadelStone, 0, 11.4, 26);
+    addPart(g, 1.1, 1.6, 1.1, materials.emberGlow, -6.5, 11.8, 26, false);
+    addPart(g, 1.1, 1.6, 1.1, materials.emberGlow, 6.5, 11.8, 26, false);
+    addPart(g, 11.0, 0.14, 0.5, materials.emberGlow, 0, 0.42, 26, false);
     collisions.addCircle({ id: 'citadel_gate_l', x: cx - 6.5, z: cz + 26, radius: 2.0, kind: 'pillar' });
     collisions.addCircle({ id: 'citadel_gate_r', x: cx + 6.5, z: cz + 26, radius: 2.0, kind: 'pillar' });
 
@@ -634,10 +650,23 @@ export function buildWorldArchitecture(
 
   scene.add(root);
 
+  const updateTrophyWeapon = (weapon: WeaponDef, upgradeLevel = 0): void => {
+    while (trophyMount.children.length > 0) {
+      const c = trophyMount.children[0];
+      trophyMount.remove(c);
+      disposeObjectTree(c);
+    }
+    const mesh = buildWeaponMesh(weapon, upgradeLevel);
+    mesh.scale.setScalar(1.25);
+    trophyMount.add(mesh);
+  };
+  updateTrophyWeapon(WEAPONS_BY_ID['iron_starter_blade'], 0);
+
   return {
     interactables,
     waterwheel,
     safeZoneRing,
+    updateTrophyWeapon,
     update(dt: number, elapsed: number): void {
       monumentCrystal.rotation.y += dt * 0.9;
       monumentCrystal.position.y = 11.2 + Math.sin(elapsed * 1.8) * 0.25;
@@ -650,6 +679,7 @@ export function buildWorldArchitecture(
     dispose(): void {
       fountainWaterMat.dispose();
       safeRingMat.dispose();
+      disposeObjectTree(trophyMount);
       geos.forEach((g) => g.dispose());
     },
   };

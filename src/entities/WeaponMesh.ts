@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import { WeaponDef } from '../data/weapons';
 
-export function buildWeaponMesh(weapon: WeaponDef): THREE.Group {
+export function buildWeaponMesh(weapon: WeaponDef, upgradeLevel = 0): THREE.Group {
   const g = new THREE.Group();
+
+  const upgradeGlowBoost = Math.min(0.85, upgradeLevel * 0.085);
+  const baseEmissive = weapon.rarity === 'legendary' ? 0.35 : weapon.rarity === 'epic' ? 0.22 : 0.08;
+  const upgradeColor = upgradeLevel >= 10 ? '#fde047' : upgradeLevel >= 5 ? '#38bdf8' : weapon.glowColor;
 
   const bladeMat = new THREE.MeshStandardMaterial({
     color: weapon.bladeColor,
     metalness: 0.72,
-    roughness: 0.22,
-    emissive: weapon.glowColor,
-    emissiveIntensity: weapon.rarity === 'legendary' ? 0.35 : weapon.rarity === 'epic' ? 0.22 : 0.08,
+    roughness: Math.max(0.1, 0.22 - upgradeLevel * 0.01),
+    emissive: upgradeLevel >= 5 ? upgradeColor : weapon.glowColor,
+    emissiveIntensity: baseEmissive + upgradeGlowBoost,
   });
   const hiltMat = new THREE.MeshStandardMaterial({
     color: weapon.hiltColor,
@@ -17,9 +21,9 @@ export function buildWeaponMesh(weapon: WeaponDef): THREE.Group {
     roughness: 0.45,
   });
   const glowMat = new THREE.MeshBasicMaterial({
-    color: weapon.glowColor,
+    color: upgradeLevel >= 5 ? upgradeColor : weapon.glowColor,
     transparent: true,
-    opacity: 0.8,
+    opacity: Math.min(0.98, 0.76 + upgradeLevel * 0.02),
   });
 
   if (weapon.category === 'shield') {
@@ -102,6 +106,19 @@ export function buildWeaponMesh(weapon: WeaponDef): THREE.Group {
     const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.78, 0.042), glowMat);
     fuller.position.y = 0.64;
     g.add(guard, blade, tip, fuller);
+  }
+
+  // Reinforced +5 / +10 Forge Edge Sheen Aura
+  if (upgradeLevel >= 5 && weapon.category !== 'dagger' && weapon.category !== 'twin_daggers') {
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: upgradeLevel >= 10 ? '#fde047' : '#38bdf8',
+      transparent: true,
+      opacity: upgradeLevel >= 10 ? 0.36 : 0.22,
+      depthWrite: false,
+    });
+    const aura = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.96, 0.065), auraMat);
+    aura.position.y = 0.72;
+    g.add(aura);
   }
 
   return g;

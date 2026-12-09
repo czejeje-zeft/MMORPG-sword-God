@@ -114,26 +114,31 @@ export function buildWorldEnvironment(engine: Engine, materials: MaterialBank): 
   scene.add(terrainMesh);
   disposables.push(terrainGeo, terrainMat);
 
-  // 2. Animated Crystal Water Plane (River + Lake)
+  // 2. Animated Crystal Water Plane (River + Lake — 100% GPU Vertex Wave Shader!)
   const waterGeo = new THREE.PlaneGeometry(340, 340, 72, 72);
   waterGeo.rotateX(-Math.PI / 2);
-  const waterPosAttr = waterGeo.attributes.position as THREE.BufferAttribute;
-  const waterBaseX = new Float32Array(waterPosAttr.count);
-  const waterBaseZ = new Float32Array(waterPosAttr.count);
-  for (let i = 0; i < waterPosAttr.count; i++) {
-    waterBaseX[i] = waterPosAttr.getX(i);
-    waterBaseZ[i] = waterPosAttr.getZ(i);
-  }
+  const waterTimeUniform = { value: 0 };
 
   const waterMat = new THREE.MeshStandardMaterial({
     color: '#2596be',
     emissive: '#0c4a6e',
-    emissiveIntensity: 0.25,
+    emissiveIntensity: 0.28,
     roughness: 0.14,
     metalness: 0.35,
     transparent: true,
     opacity: 0.78,
   });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = waterTimeUniform;
+    shader.vertexShader = `uniform float uWaterTime;\n` + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       float wave = sin(position.x * 0.14 + uWaterTime * 1.9) * 0.055 + cos(position.z * 0.16 + uWaterTime * 1.5) * 0.045;
+       transformed.y += wave;
+      `
+    );
+  };
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.set(-10, WATER_LEVEL, 0);
   waterMesh.receiveShadow = true;
@@ -179,20 +184,26 @@ export function buildWorldEnvironment(engine: Engine, materials: MaterialBank): 
   const discGeo = new THREE.ConeGeometry(135, 78, 24);
   discGeo.rotateX(Math.PI); // Pointed downward like floating castle base
   const discMat = new THREE.MeshStandardMaterial({
-    color: '#475569',
-    roughness: 0.88,
+    color: '#64748b',
+    emissive: '#1e293b',
+    emissiveIntensity: 0.28,
+    roughness: 0.82,
     metalness: 0.12,
   });
   const upperDisc = new THREE.Mesh(discGeo, discMat);
   upperDisc.position.set(0, 215, -60);
   skyGroup.add(upperDisc);
 
-  const ringGeo = new THREE.TorusGeometry(136, 2.4, 8, 48);
+  const ringGeo = new THREE.TorusGeometry(136, 2.8, 8, 48);
   ringGeo.rotateX(Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.55 });
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.62 });
   const upperRing = new THREE.Mesh(ringGeo, ringMat);
   upperRing.position.set(0, 253, -60);
-  skyGroup.add(upperRing);
+  const cloudRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.24 }));
+  cloudRing.scale.set(1.25, 1.25, 1.25);
+  cloudRing.position.set(0, 232, -60);
+  skyGroup.add(upperRing, cloudRing);
+  disposables.push(cloudRing.material as THREE.Material);
 
   // Distant floating crystal sky rocks around horizon
   const rockSkyGeo = new THREE.OctahedronGeometry(12, 0);
@@ -307,14 +318,8 @@ export function buildWorldEnvironment(engine: Engine, materials: MaterialBank): 
 
       engine.updateShadowFocus(focusX, focusY, focusZ, env.sunDir.x, env.sunDir.y, env.sunDir.z);
 
-      // Subtle water wave ripples (fast low-vertex count loop)
-      for (let i = 0; i < waterPosAttr.count; i++) {
-        const wx = waterBaseX[i];
-        const wz = waterBaseZ[i];
-        const wave = Math.sin(wx * 0.14 + elapsed * 1.9) * 0.055 + Math.cos(wz * 0.16 + elapsed * 1.5) * 0.045;
-        waterPosAttr.setY(i, wave);
-      }
-      waterPosAttr.needsUpdate = true;
+      // GPU vertex shader water wave uniform (0ms CPU cost!)
+      waterTimeUniform.value = elapsed;
 
       // Waterfall mist & crystals bobbing
       for (let i = 0; i < mists.length; i++) {

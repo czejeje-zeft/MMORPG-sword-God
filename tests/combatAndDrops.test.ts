@@ -56,4 +56,20 @@ describe('Schedule 3: 24-Monster Bestiary, Blacksmith Forge, Dual-Wield & Artifa
     expect(stats.hasThunderArc).toBe(true);
     expect(WEAPONS_BY_ID['elucidator']).toBeDefined();
   });
+
+  it('persists House Chest weapons and artifacts cleanly across serialize and hydrate', () => {
+    const inv = new InventorySystem(CHARACTER_PRESETS[0]);
+    const extra = inv.addWeapon('lambent_light', 3);
+    inv.houseWeapons.push(extra);
+    inv.houseArtifacts.push('crystal_of_the_lake');
+
+    const saved = JSON.parse(JSON.stringify(inv.serialize()));
+    const restored = new InventorySystem(CHARACTER_PRESETS[0]);
+    restored.hydrate(saved);
+
+    expect(restored.houseWeapons.length).toBe(1);
+    expect(restored.houseWeapons[0].weaponId).toBe('lambent_light');
+    expect(restored.houseWeapons[0].upgradeLevel).toBe(3);
+    expect(restored.houseArtifacts).toContain('crystal_of_the_lake');
+  });
 });

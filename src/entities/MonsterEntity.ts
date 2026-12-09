@@ -5,6 +5,7 @@ import {
   CITADEL_CENTER,
   LAKE_CENTER,
   TOWN_SAFE_RADIUS,
+  WATER_LEVEL,
   getTerrainHeight,
   isSafeZone,
 } from '../world/terrainMath';
@@ -39,9 +40,9 @@ export interface SpawnSpot {
   z: number;
 }
 
-// 52 deterministic spawn placements covering all 24 Monster Species across all 5 Biomes!
+// 48 deterministic spawn placements covering all 24 Monster Species across all 5 Biomes!
 // Every spot strictly honors distance > 68m from Town (0,0) so Town is never invaded.
-const WORLD_SPAWNS: SpawnSpot[] = [
+export const WORLD_SPAWNS: SpawnSpot[] = [
   // Meadows (Lv 1-4)
   { monsterId: 'frenzy_boar', x: 85, z: 8 },
   { monsterId: 'frenzy_boar', x: 96, z: -12 },
@@ -308,11 +309,19 @@ function buildMonsterVisual(def: MonsterDef): {
   return { root, bodyGroup, telegraphRing, bossWeaponRight, bossKatanaBlade };
 }
 
+function getMonsterGroundY(def: MonsterDef, x: number, z: number): number {
+  const h = getTerrainHeight(x, z);
+  if (def.archetype === 'turtle' || def.archetype === 'slime' || def.archetype === 'serpent') {
+    return Math.max(h, WATER_LEVEL - 0.45);
+  }
+  return h;
+}
+
 export class MonsterManager {
   readonly monsters: MonsterInstance[] = [];
   private readonly tmpVec = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene) {
     WORLD_SPAWNS.forEach((sp, idx) => {
       const def = MONSTERS_BY_ID[sp.monsterId];
       if (!def) return;
@@ -326,7 +335,7 @@ export class MonsterManager {
         sz *= scale;
       }
 
-      const sy = getTerrainHeight(sx, sz);
+      const sy = getMonsterGroundY(def, sx, sz);
       const vis = buildMonsterVisual(def);
       vis.root.position.set(sx, sy, sz);
       scene.add(vis.root);
@@ -388,8 +397,18 @@ export class MonsterManager {
       }
 
       const distToPlayer = m.pos.distanceTo(playerPos);
-      // Distance LOD Cull (> 95m)
+      // Distance LOD Cull (> 95m) & clean reset if player fast-traveled away mid-fight
       if (distToPlayer > 95) {
+        if (m.state !== 'idle') {
+          m.state = 'idle';
+          m.hp = m.maxHp;
+          m.bossPhase = 1;
+          if (m.bossWeaponRight) m.bossWeaponRight.visible = true;
+          if (m.bossKatanaBlade) m.bossKatanaBlade.visible = false;
+          m.pos.copy(m.homePos);
+          m.root.position.copy(m.pos);
+          (m.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0;
+        }
         m.root.visible = false;
         continue;
       }
@@ -443,7 +462,7 @@ export class MonsterManager {
         } else {
           m.pos.x += (dx / d) * m.def.moveSpeed * 1.4 * dt;
           m.pos.z += (dz / d) * m.def.moveSpeed * 1.4 * dt;
-          m.pos.y = getTerrainHeight(m.pos.x, m.pos.z);
+          m.pos.y = getMonsterGroundY(m.def, m.pos.x, m.pos.z);
           m.yaw = Math.atan2(dx, dz);
         }
       } else if (m.state === 'idle') {
@@ -466,7 +485,7 @@ export class MonsterManager {
           m.pos.x += this.tmpVec.x * m.def.moveSpeed * speedMult * dt;
           m.pos.z += this.tmpVec.z * m.def.moveSpeed * speedMult * dt;
           collisions.resolveMovement(m.pos, 0.55 * m.def.scale);
-          m.pos.y = getTerrainHeight(m.pos.x, m.pos.z);
+          m.pos.y = getMonsterGroundY(m.def, m.pos.x, m.pos.z);
           m.bodyGroup.position.y = Math.abs(Math.sin(performance.now() * 0.01 + i)) * 0.14;
         }
       } else if (m.state === 'windup') {
@@ -488,5 +507,24 @@ export class MonsterManager {
       m.root.position.copy(m.pos);
       m.root.rotation.y = m.yaw;
     }
+  }
+
+  dispose(): void {
+    const mats = new Set<THREE.Material>();
+    const geos = new Set<THREE.BufferGeometry>();
+    for (const m of this.monsters) {
+      this.scene.remove(m.root);
+      m.root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) geos.add(mesh.geometry);
+        if (mesh.material) {
+          if (Array.isArray(mesh.material)) mesh.material.forEach((x) => mats.add(x));
+          else mats.add(mesh.material);
+        }
+      });
+    }
+    geos.forEach((g) => g.dispose());
+    mats.forEach((mt) => mt.dispose());
+    this.monsters.length = 0;
   }
 }

@@ -84,7 +84,7 @@ export class HudManager {
   readonly partyEl: HTMLDivElement;
   readonly perfEl: HTMLDivElement;
 
-  private minimapTick = 0;
+  private minimapTick = 1;
   private chatFadeTimer = 0;
 
   constructor(parent: HTMLElement, private readonly cb: HudCallbacks) {

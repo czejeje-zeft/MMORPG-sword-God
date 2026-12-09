@@ -22,7 +22,9 @@ export interface AvatarJoints {
     config: AvatarConfig,
     mainWeapon?: WeaponDef,
     offhandWeapon?: WeaponDef | null,
-    artifacts?: ArtifactDef[]
+    artifacts?: ArtifactDef[],
+    mainUpgrade?: number,
+    offUpgrade?: number
   ) => void;
   dispose: () => void;
 }
@@ -38,7 +40,9 @@ export function createAvatarRig(
   config: AvatarConfig,
   mainWeapon: WeaponDef = WEAPONS_BY_ID['iron_starter_blade'],
   offhandWeapon: WeaponDef | null = null,
-  artifacts: ArtifactDef[] = []
+  artifacts: ArtifactDef[] = [],
+  mainUpgrade = 0,
+  offUpgrade = 0
 ): AvatarJoints {
   const root = new THREE.Group();
   const bodyPivot = new THREE.Group();
@@ -82,7 +86,7 @@ export function createAvatarRig(
     offHandSlot,
     artifactOrbit,
     slashArc,
-    rebuild: (cfg, mw, ow, arts) => buildRigContent(cfg, mw, ow, arts),
+    rebuild: (cfg, mw, ow, arts, mu = 0, ou = 0) => buildRigContent(cfg, mw, ow, arts, mu, ou),
     dispose: () => {
       disposeObjectTree(bodyPivot);
       disposeObjectTree(artifactOrbit);
@@ -103,7 +107,9 @@ export function createAvatarRig(
     cfg: AvatarConfig,
     mw: WeaponDef = WEAPONS_BY_ID['iron_starter_blade'],
     ow: WeaponDef | null = null,
-    arts: ArtifactDef[] = []
+    arts: ArtifactDef[] = [],
+    mUp = 0,
+    oUp = 0
   ): void {
     clearGroup(bodyPivot);
     clearGroup(torso);
@@ -168,14 +174,17 @@ export function createAvatarRig(
     headMesh.castShadow = true;
     head.add(headMesh);
 
-    // Eyes (facing +Z forward in character local frame!)
+    // Eyes & Expressive Brows (facing +Z forward in character local frame!)
     const eyeWhite = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     for (const sx of [-0.085, 0.085]) {
       const ew = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.055, 0.02), eyeWhite);
       ew.position.set(sx, 0.19, 0.172);
       const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.025), mEye);
       pupil.position.set(sx, 0.19, 0.174);
-      head.add(ew, pupil);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.018, 0.02), mHair);
+      brow.position.set(sx, 0.24, 0.175);
+      brow.rotation.z = sx > 0 ? 0.08 : -0.08;
+      head.add(ew, pupil, brow);
     }
 
     // Hairstyles (10 distinct styles!)
@@ -241,11 +250,17 @@ export function createAvatarRig(
       head.add(bangs);
     }
 
-    // Headgear
+    // Headgear (open-front hood preserves face & eyes!)
     if (cfg.headgear === 'hood') {
-      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.42), mPrimary);
-      hood.position.set(0, 0.22, -0.04);
-      head.add(hood);
+      const hoodTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.44), mPrimary);
+      hoodTop.position.set(0, 0.42, -0.02);
+      const hoodBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.1), mPrimary);
+      hoodBack.position.set(0, 0.22, -0.2);
+      const hoodLeft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.36), mPrimary);
+      hoodLeft.position.set(-0.21, 0.22, -0.02);
+      const hoodRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.36), mPrimary);
+      hoodRight.position.set(0.21, 0.22, -0.02);
+      head.add(hoodTop, hoodBack, hoodLeft, hoodRight);
     } else if (cfg.headgear === 'circlet') {
       const crown = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 6, 16), mAccent);
       crown.rotation.x = Math.PI / 2;
@@ -283,10 +298,14 @@ export function createAvatarRig(
         capeGroup.add(neck, tail);
       } else if (cfg.backAccessory === 'scabbards') {
         for (let i = 0; i < 2; i++) {
-          const scab = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.045), mSecondary);
-          scab.position.set(i === 0 ? -0.04 : 0.04, -0.32, -0.03);
-          scab.rotation.z = i === 0 ? 0.45 : -0.45;
-          capeGroup.add(scab);
+          const scabWrap = new THREE.Group();
+          scabWrap.position.set(i === 0 ? -0.04 : 0.04, -0.32, -0.03);
+          scabWrap.rotation.z = i === 0 ? 0.45 : -0.45;
+          const scab = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.92, 0.045), mSecondary);
+          const hiltCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.065), mAccent);
+          hiltCap.position.y = 0.47;
+          scabWrap.add(scab, hiltCap);
+          capeGroup.add(scabWrap);
         }
       } else if (cfg.backAccessory === 'wings') {
         for (const sx of [-1, 1]) {
@@ -332,19 +351,19 @@ export function createAvatarRig(
     buildArm(leftArm, false);
 
     // Attach Mainhand & Offhand Weapons
-    const mainMesh = buildWeaponMesh(mw);
+    const mainMesh = buildWeaponMesh(mw, mUp);
     mainHandSlot.add(mainMesh);
     slashMat.color.set(mw.glowColor);
 
     if (ow) {
-      const offMesh = buildWeaponMesh(ow);
+      const offMesh = buildWeaponMesh(ow, oUp);
       if (ow.category === 'shield') {
         offHandSlot.position.set(-0.11, -0.35, 0.05);
         offHandSlot.rotation.set(0, -Math.PI / 2, 0);
       }
       offHandSlot.add(offMesh);
     } else if (mw.category === 'twin_daggers') {
-      const offDagger = buildWeaponMesh(mw);
+      const offDagger = buildWeaponMesh(mw, mUp);
       offHandSlot.add(offDagger);
     }
 
@@ -377,6 +396,6 @@ export function createAvatarRig(
     }
   }
 
-  buildRigContent(config, mainWeapon, offhandWeapon, artifacts);
+  buildRigContent(config, mainWeapon, offhandWeapon, artifacts, mainUpgrade, offUpgrade);
   return joints;
 }

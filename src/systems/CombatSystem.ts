@@ -439,6 +439,19 @@ export class CombatSystem {
     }
   }
 
+  dealAllyDamage(m: MonsterInstance, allyLevel: number): void {
+    if (m.state === 'dead') return;
+    const stats = this.inventory.computeStats();
+    const dmg = Math.max(5, Math.round(10 + allyLevel * 3.5 - m.def.def * 0.35));
+    m.hp = Math.max(0, m.hp - dmg);
+    m.hitFlashTimer = 0.1;
+    if (m.state === 'idle') m.state = 'chase';
+    this.spawnFloatingText(`${dmg}`, '#7dd3fc', m.pos.x, m.pos.y + 1.6 * m.def.scale, m.pos.z);
+    if (m.hp <= 0) {
+      this.handleMonsterDeath(m, stats.dropLuckBonus, stats.xpBonus, stats.colBonus);
+    }
+  }
+
   private applyMeleeConeHit(
     player: PlayerController,
     monsters: MonsterManager,

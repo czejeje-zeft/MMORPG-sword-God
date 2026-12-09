@@ -41,7 +41,8 @@ export class AvatarAnimator {
     joints: AvatarJoints,
     dt: number,
     locomotion: AnimState,
-    moveSpeedRatio = 0
+    moveSpeedRatio = 0,
+    isDualWield = false
   ): void {
     this.time += dt;
     if (this.attackTimer > 0) {
@@ -126,19 +127,29 @@ export class AvatarAnimator {
         torsoRotY = -0.55 + p * 1.25;
         rArmX = -1.9 + p * 2.1;
         rArmZ = 0.4 - p * 0.7;
+        if (isDualWield) {
+          lArmX = -0.9 + p * 1.1;
+          lArmZ = -0.45;
+        }
       } else if (this.state === 'attack2') {
         torsoRotY = 0.65 - p * 1.3;
-        rArmX = -1.4 + p * 1.6;
-        rArmZ = -0.6 + p * 1.1;
+        if (isDualWield) {
+          lArmX = -1.95 + p * 2.15;
+          lArmZ = -0.45 + p * 0.8;
+          rArmX = -0.6;
+        } else {
+          rArmX = -1.4 + p * 1.6;
+          rArmZ = -0.6 + p * 1.1;
+        }
       } else if (this.state === 'attack3') {
         torsoRotX = 0.35;
         rArmX = -2.4 + p * 2.7;
-        lArmX = -1.1 + p * 1.4;
+        lArmX = isDualWield ? -2.3 + p * 2.6 : -1.1 + p * 1.4;
       } else {
         // Skill burst
         torsoRotY = Math.sin(p * Math.PI * 2) * 0.85;
         rArmX = -2.1 + p * 2.4;
-        lArmX = -1.7 + p * 2.0;
+        lArmX = isDualWield ? -2.1 + p * 2.4 : -1.7 + p * 2.0;
         capeX = 0.75;
       }
       lLegX = -0.28;

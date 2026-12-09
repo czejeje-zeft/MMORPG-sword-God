@@ -48,8 +48,10 @@ export class PlayerController {
   private readonly fppMainSlot = new THREE.Group();
   private readonly fppOffSlot = new THREE.Group();
   private fppSwingTimer = 0;
+  private fppSwingMax = 0.24;
   private fppSwingDir = 1;
   private bobPhase = 0;
+  private isDualWield = false;
 
   // Callbacks for clean click-vs-drag attack & guard
   onQuickAttack?: () => void;
@@ -77,9 +79,14 @@ export class PlayerController {
     mainWeapon: WeaponDef,
     offhandWeapon: WeaponDef | null,
     artifacts: ArtifactDef[],
-    private readonly canvas: HTMLCanvasElement
+    private readonly canvas: HTMLCanvasElement,
+    mainUpgrade = 0,
+    offUpgrade = 0
   ) {
-    this.joints = createAvatarRig(config, mainWeapon, offhandWeapon, artifacts);
+    this.isDualWield =
+      (Boolean(offhandWeapon) && offhandWeapon!.category !== 'shield') ||
+      mainWeapon.category === 'twin_daggers';
+    this.joints = createAvatarRig(config, mainWeapon, offhandWeapon, artifacts, mainUpgrade, offUpgrade);
     this.joints.root.position.copy(this.pos);
     this.joints.root.rotation.y = this.yaw;
     scene.add(this.joints.root);
@@ -93,7 +100,7 @@ export class PlayerController {
     if (!scene.children.includes(this.camera)) {
       scene.add(this.camera);
     }
-    this.rebuildFppViewmodel(mainWeapon, offhandWeapon);
+    this.rebuildFppViewmodel(mainWeapon, offhandWeapon, mainUpgrade, offUpgrade);
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
@@ -131,7 +138,8 @@ export class PlayerController {
   }
 
   triggerFppSwing(isSkill = false): void {
-    this.fppSwingTimer = isSkill ? 0.34 : 0.24;
+    this.fppSwingMax = isSkill ? 0.34 : 0.24;
+    this.fppSwingTimer = this.fppSwingMax;
     this.fppSwingDir = -this.fppSwingDir;
     this.shakeIntensity = Math.max(this.shakeIntensity, isSkill ? 0.12 : 0.045);
   }
@@ -189,13 +197,23 @@ export class PlayerController {
     config: AvatarConfig,
     mainWeapon: WeaponDef,
     offhandWeapon: WeaponDef | null,
-    artifacts: ArtifactDef[]
+    artifacts: ArtifactDef[],
+    mainUpgrade = 0,
+    offUpgrade = 0
   ): void {
-    this.joints.rebuild(config, mainWeapon, offhandWeapon, artifacts);
-    this.rebuildFppViewmodel(mainWeapon, offhandWeapon);
+    this.isDualWield =
+      (Boolean(offhandWeapon) && offhandWeapon!.category !== 'shield') ||
+      mainWeapon.category === 'twin_daggers';
+    this.joints.rebuild(config, mainWeapon, offhandWeapon, artifacts, mainUpgrade, offUpgrade);
+    this.rebuildFppViewmodel(mainWeapon, offhandWeapon, mainUpgrade, offUpgrade);
   }
 
-  private rebuildFppViewmodel(mainWeapon: WeaponDef, offhandWeapon: WeaponDef | null): void {
+  private rebuildFppViewmodel(
+    mainWeapon: WeaponDef,
+    offhandWeapon: WeaponDef | null,
+    mainUpgrade = 0,
+    offUpgrade = 0
+  ): void {
     while (this.fppMainSlot.children.length > 0) {
       const c = this.fppMainSlot.children[0];
       this.fppMainSlot.remove(c);
@@ -207,13 +225,13 @@ export class PlayerController {
       disposeObjectTree(c);
     }
 
-    const mwMesh = buildWeaponMesh(mainWeapon);
+    const mwMesh = buildWeaponMesh(mainWeapon, mainUpgrade);
     mwMesh.scale.setScalar(0.62);
     mwMesh.rotation.set(-0.35, 0.25, 0.15);
     this.fppMainSlot.add(mwMesh);
 
     if (offhandWeapon) {
-      const owMesh = buildWeaponMesh(offhandWeapon);
+      const owMesh = buildWeaponMesh(offhandWeapon, offUpgrade);
       owMesh.scale.setScalar(0.56);
       if (offhandWeapon.category === 'shield') {
         owMesh.rotation.set(0, 0.35, 0);
@@ -223,7 +241,7 @@ export class PlayerController {
       }
       this.fppOffSlot.add(owMesh);
     } else if (mainWeapon.category === 'twin_daggers') {
-      const offDagger = buildWeaponMesh(mainWeapon);
+      const offDagger = buildWeaponMesh(mainWeapon, mainUpgrade);
       offDagger.scale.setScalar(0.6);
       offDagger.rotation.set(-0.35, -0.25, -0.15);
       this.fppOffSlot.add(offDagger);
@@ -376,7 +394,13 @@ export class PlayerController {
     else if (hasInput) loco = this.sprinting ? 'sprint' : 'run';
 
     if (this.camMode === 'tpp') {
-      this.animator.update(this.joints, dt, loco, hasInput ? (this.sprinting ? 1 : 0.65) : 0);
+      this.animator.update(
+        this.joints,
+        dt,
+        loco,
+        hasInput ? (this.sprinting ? 1 : 0.65) : 0,
+        this.isDualWield
+      );
     } else {
       this.updateFppViewmodel(dt, hasInput);
     }
@@ -395,18 +419,43 @@ export class PlayerController {
 
     if (this.fppSwingTimer > 0) {
       this.fppSwingTimer = Math.max(0, this.fppSwingTimer - dt);
-      const p = 1 - this.fppSwingTimer / 0.28;
+      const p = 1 - this.fppSwingTimer / Math.max(0.05, this.fppSwingMax);
       const swing = Math.sin(p * Math.PI);
-      this.fppMainSlot.position.set(0.36 - swing * 0.32 * this.fppSwingDir, -0.34 + swing * 0.14, -0.62 - swing * 0.22);
-      this.fppMainSlot.rotation.set(-swing * 1.2, swing * 0.8 * this.fppSwingDir, swing * 0.65 * this.fppSwingDir);
+      this.fppMainSlot.position.set(
+        0.36 - swing * 0.32 * this.fppSwingDir,
+        -0.34 + swing * 0.14,
+        -0.62 - swing * 0.22
+      );
+      this.fppMainSlot.rotation.set(
+        -swing * 1.2,
+        swing * 0.8 * this.fppSwingDir,
+        swing * 0.65 * this.fppSwingDir
+      );
+      if (this.isDualWield) {
+        this.fppOffSlot.position.set(
+          -0.38 + swing * 0.3 * this.fppSwingDir,
+          -0.36 + swing * 0.12,
+          -0.58 - swing * 0.2
+        );
+        this.fppOffSlot.rotation.set(
+          -swing * 1.05,
+          -swing * 0.7 * this.fppSwingDir,
+          -swing * 0.55 * this.fppSwingDir
+        );
+      } else {
+        this.fppOffSlot.position.set(-0.38 - bobX, -0.36 + bobY, -0.58);
+        this.fppOffSlot.rotation.set(0, 0, 0);
+      }
     } else if (this.guarding) {
       this.fppMainSlot.position.set(0.16, -0.22, -0.52);
       this.fppMainSlot.rotation.set(0.25, 0.75, 0.85);
       this.fppOffSlot.position.set(-0.18, -0.2, -0.48);
+      this.fppOffSlot.rotation.set(0.12, -0.35, -0.35);
     } else {
       this.fppMainSlot.position.set(0.36 + bobX, -0.34 + bobY, -0.62);
       this.fppMainSlot.rotation.set(0, 0, 0);
       this.fppOffSlot.position.set(-0.38 - bobX, -0.36 + bobY, -0.58);
+      this.fppOffSlot.rotation.set(0, 0, 0);
     }
   }
 
@@ -526,8 +575,11 @@ export class PlayerController {
       this.movedDist += Math.hypot(dx, dy);
 
       if (this.movedDist > 5) {
-        // User is dragging to look around 360°! Cancel hold-attack so looking around feels silky smooth
+        // User is dragging to look around 360°! Cancel attack/guard so looking around stays fluid
         this.holdingAttack = false;
+        if (this.pointerDownBtn === 2 && this.guarding) {
+          this.onGuardChange?.(false);
+        }
         this.lookYaw -= dx * 0.0052;
         this.lookPitch = clamp(this.lookPitch - dy * 0.0046, minPitch, maxPitch);
       }

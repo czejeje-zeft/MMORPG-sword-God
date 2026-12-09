@@ -96,12 +96,21 @@ function saveProgress(): void {
 
 function rebuildPlayerGear(): void {
   if (!player || !inventory) return;
+  const mainOwned = inventory.getMainWeaponOwned();
+  const offOwned = inventory.getOffhandWeaponOwned();
   player.rebuildVisuals(
     currentAvatar,
     inventory.getMainWeaponDef(),
     inventory.getOffhandWeaponDef(),
-    inventory.getEquippedArtifactDefs()
+    inventory.getEquippedArtifactDefs(),
+    mainOwned.upgradeLevel,
+    offOwned?.upgradeLevel || 0
   );
+  const bestWep = inventory.getBestCollectedWeapon();
+  const bestOwned = [...inventory.bagWeapons, ...inventory.houseWeapons]
+    .filter((w) => w.weaponId === bestWep.id)
+    .sort((a, b) => b.upgradeLevel - a.upgradeLevel)[0];
+  architecture.updateTrophyWeapon(bestWep, bestOwned?.upgradeLevel || 0);
 }
 
 function refreshPartyPanel(): void {
@@ -323,6 +332,8 @@ function spawnInWorld(
     triggerPartySwitch
   );
 
+  const mainOwned = inventory.getMainWeaponOwned();
+  const offOwned = inventory.getOffhandWeaponOwned();
   player = new PlayerController(
     engine.scene,
     engine.camera,
@@ -330,9 +341,17 @@ function spawnInWorld(
     inventory.getMainWeaponDef(),
     inventory.getOffhandWeaponDef(),
     inventory.getEquippedArtifactDefs(),
-    engine.renderer.domElement
+    engine.renderer.domElement,
+    mainOwned.upgradeLevel,
+    offOwned?.upgradeLevel || 0
   );
   player.setInputEnabled(true);
+
+  const bestWep = inventory.getBestCollectedWeapon();
+  const bestOwned = [...inventory.bagWeapons, ...inventory.houseWeapons]
+    .filter((w) => w.weaponId === bestWep.id)
+    .sort((a, b) => b.upgradeLevel - a.upgradeLevel)[0];
+  architecture.updateTrophyWeapon(bestWep, bestOwned?.upgradeLevel || 0);
 
   player.onQuickAttack = () => {
     if (!player || !combat || activeStudio || panels?.isOpen()) return;
@@ -447,6 +466,10 @@ function spawnInWorld(
     locked: combat?.lockedTarget?.def.name || null,
     sealsBroken: worldObjectives.getBrokenSealCount(),
     chestsOpened: worldObjectives.chests.filter((c) => c.opened).length,
+    houseWeapons: inventory?.houseWeapons.length || 0,
+    houseArtifacts: inventory?.houseArtifacts.length || 0,
+    fps: engine.getStats().fps,
+    drawCalls: engine.getStats().drawCalls,
     activeStudio: Boolean(activeStudio),
     panelOpen: Boolean(panels?.isOpen()),
   });
@@ -589,11 +612,25 @@ function tick(now: number): void {
   lastTime = now;
   elapsed += dt;
 
+  // Suspend heavy background 3D world simulation/render while fullscreen Avatar Studio is open!
+  if (activeStudio) {
+    requestAnimationFrame(tick);
+    return;
+  }
+
   if (player && combat && inventory && hud) {
     const stats = inventory.computeStats();
     const moveMult = stats.moveSpeed * combat.getOverdriveSpeedBonus();
     player.update(dt, engine.camera, collisions, moveMult, stats.swimSpeed, combat.isDead);
-    aiManager?.update(dt, player.pos, player.yaw, collisions);
+    const allyTarget =
+      combat.lockedTarget && combat.lockedTarget.state !== 'dead'
+        ? combat.lockedTarget
+        : combat.lastDamagedTarget && combat.lastDamagedTarget.state !== 'dead'
+        ? combat.lastDamagedTarget
+        : null;
+    aiManager?.update(dt, player.pos, player.yaw, collisions, allyTarget, (ally, mob) => {
+      combat?.dealAllyDamage(mob, ally.level);
+    });
 
     aiChatTimer -= dt;
     if (aiChatTimer <= 0 && aiManager && aiManager.actors.length > 0) {
@@ -687,7 +724,9 @@ function tick(now: number): void {
   architecture.update(dt, elapsed);
   foliage.update(elapsed);
   engine.tickFps(dt);
-  engine.render();
+  if (!panels?.isOpen()) {
+    engine.render();
+  }
 
   requestAnimationFrame(tick);
 }

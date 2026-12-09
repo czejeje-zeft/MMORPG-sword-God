@@ -81,10 +81,19 @@ export class AvatarStudioUI {
   private previewCam!: THREE.PerspectiveCamera;
   private previewJoints!: AvatarJoints;
   private previewAnimator = new AvatarAnimator();
+  private resizeObs: ResizeObserver | null = null;
   private rafId = 0;
   private previewYaw = 0.35;
   private dragging = false;
   private lastX = 0;
+  private readonly onWinPointerUp = (): void => {
+    this.dragging = false;
+  };
+  private readonly onWinPointerMove = (e: PointerEvent): void => {
+    if (!this.dragging) return;
+    this.previewYaw += (e.clientX - this.lastX) * 0.012;
+    this.lastX = e.clientX;
+  };
 
   constructor(parent: HTMLElement, private readonly opts: AvatarStudioOptions) {
     const startPreset = opts.initialConfig
@@ -220,9 +229,9 @@ export class AvatarStudioUI {
 
     this.previewScene = new THREE.Scene();
     this.previewScene.background = new THREE.Color('#0d1726');
-    this.previewCam = new THREE.PerspectiveCamera(40, w / h, 0.1, 40);
-    this.previewCam.position.set(0, 1.35, 3.85);
-    this.previewCam.lookAt(0, 1.05, 0);
+    this.previewCam = new THREE.PerspectiveCamera(38, w / h, 0.1, 40);
+    this.previewCam.position.set(0, 1.32, 4.35);
+    this.previewCam.lookAt(0, 0.94, 0);
 
     this.previewRenderer = new THREE.WebGLRenderer({ antialias: true });
     this.previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -230,21 +239,35 @@ export class AvatarStudioUI {
     this.previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
     wrap.appendChild(this.previewRenderer.domElement);
 
-    const hemi = new THREE.HemisphereLight('#d6eeff', '#1e293b', 1.1);
-    const keyLight = new THREE.DirectionalLight('#fff5de', 2.0);
-    keyLight.position.set(2.5, 4.0, 3.5);
-    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.9);
+    const syncSize = () => {
+      const cw = wrap.clientWidth;
+      const ch = wrap.clientHeight;
+      if (cw > 10 && ch > 10) {
+        this.previewCam.aspect = cw / ch;
+        this.previewCam.updateProjectionMatrix();
+        this.previewRenderer.setSize(cw, ch);
+      }
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObs = new ResizeObserver(syncSize);
+      this.resizeObs.observe(wrap);
+    }
+
+    const hemi = new THREE.HemisphereLight('#d6eeff', '#334155', 1.3);
+    const keyLight = new THREE.DirectionalLight('#fff5de', 2.2);
+    keyLight.position.set(2.5, 4.2, 4.0);
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 1.1);
     rimLight.position.set(-3.0, 2.5, -2.5);
     this.previewScene.add(hemi, keyLight, rimLight);
 
-    // Pedestal ring
+    // Pedestal disc + luminous SAO ring
     const ped = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.05, 1.15, 0.12, 24),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.5, roughness: 0.4 })
+      new THREE.CylinderGeometry(1.02, 1.12, 0.12, 24),
+      new THREE.MeshStandardMaterial({ color: '#2b3b52', metalness: 0.35, roughness: 0.45 })
     );
     ped.position.y = -0.06;
     const glowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.08, 0.025, 6, 36),
+      new THREE.TorusGeometry(1.05, 0.025, 6, 36),
       new THREE.MeshBasicMaterial({ color: '#38bdf8' })
     );
     glowRing.rotation.x = Math.PI / 2;
@@ -260,16 +283,19 @@ export class AvatarStudioUI {
       this.dragging = true;
       this.lastX = e.clientX;
     });
-    window.addEventListener('pointerup', () => (this.dragging = false));
-    window.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
-      this.previewYaw += (e.clientX - this.lastX) * 0.012;
-      this.lastX = e.clientX;
-    });
+    window.addEventListener('pointerup', this.onWinPointerUp);
+    window.addEventListener('pointermove', this.onWinPointerMove);
+
+    // Render frame 1 synchronously after syncing layout
+    syncSize();
+    this.previewJoints.root.rotation.y = this.previewYaw;
+    this.previewAnimator.update(this.previewJoints, 0.016, 'idle', 0);
+    this.previewRenderer.render(this.previewScene, this.previewCam);
 
     let last = performance.now();
     const renderLoop = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      syncSize();
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       if (!this.dragging) {
         this.previewYaw += dt * 0.55;
@@ -427,6 +453,9 @@ export class AvatarStudioUI {
 
   destroy(): void {
     cancelAnimationFrame(this.rafId);
+    this.resizeObs?.disconnect();
+    window.removeEventListener('pointerup', this.onWinPointerUp);
+    window.removeEventListener('pointermove', this.onWinPointerMove);
     this.previewJoints.dispose();
     this.previewRenderer.dispose();
     this.el.remove();

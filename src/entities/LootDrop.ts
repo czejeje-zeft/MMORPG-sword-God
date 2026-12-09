@@ -33,11 +33,16 @@ export class LootAndVfxManager {
   private readonly crystalGeo = new THREE.OctahedronGeometry(0.32, 0);
   private readonly beamGeo = new THREE.CylinderGeometry(0.06, 0.22, 2.2, 6);
   private readonly shardGeo = new THREE.TetrahedronGeometry(0.24, 0);
+  private readonly shatterMats = new Map<string, THREE.MeshBasicMaterial>();
 
   constructor(private readonly scene: THREE.Scene) {}
 
   spawnPolygonShatter(x: number, y: number, z: number, colorHex = '#38bdf8', count = 14): void {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+    let mat = this.shatterMats.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+      this.shatterMats.set(colorHex, mat);
+    }
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(this.shardGeo, mat);
       m.position.set(x, y + 0.9, z);
@@ -157,14 +162,8 @@ export class LootAndVfxManager {
     return item;
   }
 
-  private collectItem(idx: number, inventory: InventorySystem): void {
+  private removeDropMesh(idx: number): void {
     const item = this.drops[idx];
-    if (item.kind === 'col') inventory.col += item.amount;
-    else if (item.kind === 'weapon') inventory.addWeapon(item.itemId, 0);
-    else if (item.kind === 'artifact') inventory.addArtifact(item.itemId);
-    else if (item.kind === 'material') inventory.addMaterial(item.itemId, item.amount);
-    else if (item.kind === 'potion') inventory.addConsumable(item.itemId, item.amount);
-
     this.scene.remove(item.mesh);
     item.mesh.traverse((child) => {
       const m = child as THREE.Mesh;
@@ -174,6 +173,16 @@ export class LootAndVfxManager {
       }
     });
     this.drops.splice(idx, 1);
+  }
+
+  private collectItem(idx: number, inventory: InventorySystem): void {
+    const item = this.drops[idx];
+    if (item.kind === 'col') inventory.col += item.amount;
+    else if (item.kind === 'weapon') inventory.addWeapon(item.itemId, 0);
+    else if (item.kind === 'artifact') inventory.addArtifact(item.itemId);
+    else if (item.kind === 'material') inventory.addMaterial(item.itemId, item.amount);
+    else if (item.kind === 'potion') inventory.addConsumable(item.itemId, item.amount);
+    this.removeDropMesh(idx);
   }
 
   update(
@@ -221,8 +230,7 @@ export class LootAndVfxManager {
           continue;
         }
       } else if (d.age > 120) {
-        this.scene.remove(d.mesh);
-        this.drops.splice(i, 1);
+        this.removeDropMesh(i);
       }
     }
   }
@@ -231,5 +239,7 @@ export class LootAndVfxManager {
     this.crystalGeo.dispose();
     this.beamGeo.dispose();
     this.shardGeo.dispose();
+    this.shatterMats.forEach((m) => m.dispose());
+    this.shatterMats.clear();
   }
 }
