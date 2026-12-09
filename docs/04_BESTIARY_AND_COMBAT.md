@@ -1,0 +1,88 @@
+# 04 — Bestiary (24 Monsters), Boss Encounters & Combat System
+
+## 1. Complete 24-Monster Bestiary (Exceeds "At Least 20")
+
+Every monster species features a distinct **procedural 3D articulated model**, distinct silhouette/colors, idle & attack animations, telegraph behavior, and specific loot drops.
+
+### Tier 1: Emerald Starter Meadows (Lv 1–4)
+| # | Monster Name | Lv | HP | Behavior & Attack Pattern | Signature Drops |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| **1** | **Frenzy Boar** | 1 | 70 | Neutral->Aggressive on sight; glows red & charges straight line | *Boar Meat, Tusk, Annealed Iron Blade (Uncommon)* |
+| **2** | **Meadow Dire Wolf** | 2 | 95 | Fast hunter; circles slightly then lunges with bite | *Wolf Pelt, Fang, Windstrider Feather (Artifact - Rare)* |
+| **3** | **Horned Meadow Stag** | 3 | 125 | Neutral until attacked; high-knockback antler sweep | *Stag Horn, Leather, Ranger Shortbow-Blade* |
+| **4** | **Little Nepenthes** | 3 | 110 | Stationary ambush plant; releases radial poison spore ring | *Nepenthes Nectar, Forest Spirit Core (Artifact)* |
+| **5** | **Goblin Scavenger** | 4 | 140 | Humanoid with club; darts in, dodges back briefly at <25% HP | *Col Pouch, Goblin Dirk, Iron Kite Shield* |
+
+### Tier 2: Whispering Pine & Ancient Forest (Lv 5–9)
+| # | Monster Name | Lv | HP | Behavior & Attack Pattern | Signature Drops |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| **6** | **Shadow Lynx** | 5 | 185 | Agile stealth stalker; sudden pounce leap slash | *Lynx Claw, Shadow Fang (Dagger), Vampiric Fang (Artifact)* |
+| **7** | **Forest Treant Sapling** | 6 | 260 | Heavy bark defense; slow windup seismic root slam | *Ancient Timber, Heart of Aincrad Shard (Artifact)* |
+| **8** | **Venom Spider** | 6 | 190 | 8-leg animated arachnid; shoots web glob slowing player 25% | *Spider Silk, Antidote Crystal, Twin Viper Daggers* |
+| **9** | **Kobold Sentinel** | 7 | 280 | Armored axe+shield warrior; blocks front unless flanked or Skill-broken | *Iron Ore, Kobold Axe, Heavy Kite Shield* |
+| **10** | **Mossback Dire Bear** | 8 | 360 | Towering bruiser; wide sweeping double-claw AoE cone | *Bear Hide, Titan Broadsword (Rare)* |
+| **11** | **Mist Stalker Wraith** | 9 | 290 | Floating spectral robes; phases and fires dark drain orb | *Ectoplasm Core, Dark Repulser Shard, Chrono Hourglass (Artifact)* |
+
+### Tier 3: Crystal Lake, Riverbanks & Sunken Ruins (Lv 8–13)
+| # | Monster Name | Lv | HP | Behavior & Attack Pattern | Signature Drops |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| **12** | **River Snapper Turtle** | 8 | 330 | Armored lake edge tank; retreats into shell for 2s damage reduction | *Turtle Shell Plate, Crystal of the Lake (Artifact)* |
+| **13** | **Azure Slime Kinglet** | 9 | 250 | Translucent bouncing gel cube/sphere; splash slam | *Azure Gel, Healing Potion (Mid), Frostbite Rune (Artifact)* |
+| **14** | **Lake Serpent Wyrmling** | 10 | 380 | Segmented sinuous water serpent; water jet lunge | *Serpent Scale, Lambent Light (Rapier - Rare)* |
+| **15** | **Ruin Stone Golem** | 11 | 520 | Floating rune-joined stone titan; heavy ground stomp shockwave | *Rune Core, Dawnbreak Mace, Aegis Prism (Artifact)* |
+| **16** | **Siren Harpy** | 12 | 350 | Winged coastal aerial mob; circles overhead then swoops | *Harpy Plume, Windstrider Feather, Valkyrie Lance (Rare)* |
+
+### Tier 4: Obsidian Highlands & Ashlands (Lv 13–18)
+| # | Monster Name | Lv | HP | Behavior & Attack Pattern | Signature Drops |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| **17** | **Obsidian Gargoyle** | 14 | 580 | Stone-winged highland sentinel; dive slam + shock ring | *Obsidian Shard, Karakurenai Katana (Rare)* |
+| **18** | **Ashland Minotaur** | 15 | 740 | Giant horned bull brute; spinning greataxe whirlwind telegraph | *Minotaur Horn, Crimson Cleaver (Epic)* |
+| **19** | **Flame Drake Wyvern** | 16 | 820 | Winged red drake; sweeps tail & telegraphs fiery cone breath | *Drake Scale, Phoenix Tear (Artifact - Epic)* |
+| **20** | **Dread Knight** | 17 | 880 | Corrupted black-plated swordsman; actually performs glowing Sword Skills! | *Dread Crest, Elucidator (Epic 1H Sword)* |
+| **21** | **Crystal Chimera** | 18 | 960 | Apex lion-serpent hybrid; 2-hit lunge + crystal shard burst | *Chimera Core, Astral Crystal Blade, Thunderclap Signet (Artifact)* |
+
+### Tier 5: Mini-Bosses & Floor 1 Boss (Lv 12–22)
+| # | Monster Name | Lv | HP | Biome / Arena | Signature Drops & Mechanics |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| **22** | **Nepenthes Queen** *(Mini-Boss)* | 12 | 1,450 | Deep Forest Clearing | Massive flower maw; summons 2 Little Nepenthes + poison waves; drops **Forest Spirit Core** & **Rare Weapon** |
+| **23** | **Nicholas the Frost Sentinel** *(Mini-Boss)* | 16 | 2,400 | Sunken Ruins Sanctum | Giant crystal-armored knight; frostnova AoE rings; drops **Phoenix Tear** & **Frostbite Rune** |
+| **24** | **Illfang the Kobold Lord** *(Floor 1 Boss)* | 22 | 5,400 *(3×1,800 Bars)* | Grand Labyrinth Citadel | **3-Phase SAO Boss**: Phase 1 (Green HP): Axe & Buckler + summons 2 Ruin Kobolds; Phase 2 (Yellow HP): Faster leap slams; Phase 3 (Red HP <33%): **Throws down Axe/Buckler & draws glowing Nodachi Katana** with sweeping crimson Sword Skills! **Last Attack Bonus**: **Coat of Midnight / Sovereign Relic + Legendary Weapon!** |
+
+---
+
+## 2. Monster AI State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> IdlePatrol
+    IdlePatrol --> AlertAggro: "Player enters aggroRadius (outside Safe Zone)"
+    AlertAggro --> Chase: "Move toward target using spatial obstacles"
+    Chase --> TelegraphWindup: "Within attackRange & cooldown ready"
+    TelegraphWindup --> ExecuteStrike: "Windup timer ends (0.6s-1.2s red ground ring/glow)"
+    ExecuteStrike --> Chase: "Apply DMG unless Player Dodged or Parried"
+    TelegraphWindup --> Staggered: "Hit by Player Timed Parry! (2.2s stun + 1.5x DMG taken)"
+    Staggered --> Chase: "Recovery"
+    Chase --> LeashReturn: "Distance from homeSpawn > 42m OR Target enters Safe Zone"
+    AlertAggro --> LeashReturn: "Target leaves range"
+    LeashReturn --> IdlePatrol: "Reached home & HP regenerated"
+    Chase --> Dead: "HP <= 0"
+    Staggered --> Dead: "HP <= 0"
+    Dead --> RespawnWait: "Shatter VFX + Drop 3D Loot (Respawn 25s-60s)"
+```
+
+---
+
+## 3. Sword Skills, Parry & Dual-Blades Combat System
+
+Players wield **14 Weapon-Specific Sword Skills** mapped dynamically to Slots `1–4` based on equipped weapon class:
+- **One-Handed Sword**:
+  1. *Slant* (Diagonal cyan arc, low CD)
+  2. *Horizontal Square* (4-hit rapid box-slash combo)
+  3. *Vorpal Strike* (High-speed piercing lunge with scarlet trail)
+  4. *Savage Fulcrum / Starburst Stream (Dual-Wield)* (Multi-slash storm!)
+- **Rapier**: *Linear*, *Quadruple Pain*, *Star Splash* (ultra-fast multi-thrusts), *Flashing Penetrator*
+- **Heavy / Greataxe / Katana**: *Tsujikaze*, *Whirlwind Cleave*, *Earthsplitter*, *Hiougi Flash*
+- **Spear / Mace / Dagger**: *Spiral Thrust*, *Shadow Step*, *Divine Smash*, *Cyclone Edge*
+
+### Timed Parry Mechanics
+Holding Guard (`RMB` / `K`) reduces incoming damage by 70% at a small Stamina cost. Raising Guard within **0.28s** before a monster's telegraphed strike triggers a golden **PARRY!** ring, negating 100% damage, refunding SP, and **staggering the monster for 2.2 seconds** (`1.5×` critical vulnerability)!
