@@ -98,7 +98,7 @@ If every player could effortlessly max all 25 skills to `Lv 100`, nobody would n
 
 ---
 
-## 4. Complete 5-Discipline Skill Catalog (24 Core Skills)
+## 4. Complete 5-Discipline Skill Catalog (27 Core Skills)
 
 ```mermaid
 flowchart LR
