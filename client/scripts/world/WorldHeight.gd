@@ -12,15 +12,20 @@ const FARM_OUTER_RADIUS: float = 750.0
 const FRONTIER_RADIUS: float = 1100.0
 const WATER_LEVEL_METERS: float = -1.2
 
-const BRIDGE_WEST_MIN_X: float = -960.0
+const BRIDGE_WEST_MIN_X: float = -1110.0
 const BRIDGE_WEST_MAX_X: float = -800.0
 const BRIDGE_WEST_MIN_Z: float = -6.0
 const BRIDGE_WEST_MAX_Z: float = 6.0
 
-const BRIDGE_SOUTH_MIN_X: float = -1055.0
-const BRIDGE_SOUTH_MAX_X: float = -885.0
+const BRIDGE_SOUTH_MIN_X: float = -1060.0
+const BRIDGE_SOUTH_MAX_X: float = -910.0
 const BRIDGE_SOUTH_MIN_Z: float = -466.0
 const BRIDGE_SOUTH_MAX_Z: float = -454.0
+
+const PIER_MIN_X: float = -844.0
+const PIER_MAX_X: float = -796.0
+const PIER_MIN_Z: float = -124.0
+const PIER_MAX_Z: float = -116.0
 
 const VILLAGE_GATES: Array[Vector2] = [
 	Vector2(0.0, 500.0),
@@ -44,14 +49,16 @@ static func height_at(x: float, z: float) -> float:
 	var north_ridge: float = _smoothstep(650.0, 1650.0, z) * 26.0
 	var east_quarry: float = _smoothstep(650.0, 1600.0, x) * 14.0
 
+	var hill_val: float = maxf(2.2, 5.2 + macro * 0.45 + mid * 0.65 + fine + north_ridge + east_quarry)
+
 	var river_center_x: float = -880.0 + sin(z * 0.0032) * 110.0
 	var river_dist: float = absf(x - river_center_x)
-	var river_carve: float = (1.0 - _smoothstep(14.0, 68.0, river_dist)) * 5.2
+	var river_carve: float = (1.0 - _smoothstep(14.0, 68.0, river_dist)) * (hill_val + 4.5)
 
 	var lake_dist: float = Vector2(x + 980.0, z + 120.0).length()
-	var lake_carve: float = (1.0 - _smoothstep(95.0, 210.0, lake_dist)) * 6.5
+	var lake_carve: float = (1.0 - _smoothstep(95.0, 210.0, lake_dist)) * (hill_val + 5.2)
 
-	var wild_y: float = 2.0 + macro + mid + fine + north_ridge + east_quarry - river_carve - lake_carve
+	var wild_y: float = hill_val - maxf(river_carve, lake_carve)
 	var village_y: float = 2.0 + sin(x * 0.004) * 0.25 + cos(z * 0.004) * 0.25
 
 	return village_y * (1.0 - village_blend) + wild_y * village_blend
@@ -66,6 +73,9 @@ static func is_on_bridge(x: float, z: float) -> bool:
 		return true
 	return false
 
+static func is_on_pier(x: float, z: float) -> bool:
+	return x >= PIER_MIN_X and x <= PIER_MAX_X and z >= PIER_MIN_Z and z <= PIER_MAX_Z
+
 static func bridge_deck_height_at(x: float, z: float) -> float:
 	if x >= BRIDGE_WEST_MIN_X and x <= BRIDGE_WEST_MAX_X and z >= BRIDGE_WEST_MIN_Z and z <= BRIDGE_WEST_MAX_Z:
 		var t: float = clampf((x - BRIDGE_WEST_MIN_X) / (BRIDGE_WEST_MAX_X - BRIDGE_WEST_MIN_X), 0.0, 1.0)
@@ -79,14 +89,19 @@ static func bridge_deck_height_at(x: float, z: float) -> float:
 		return lerpf(s0, s1, t2) + sin(PI * t2) * 2.4
 	return height_at(x, z)
 
+static func pier_deck_height() -> float:
+	return maxf(height_at(PIER_MAX_X, -120.0), WATER_LEVEL_METERS + 1.1)
+
 static func surface_height_at(x: float, z: float) -> float:
 	var h: float = height_at(x, z)
 	if is_on_bridge(x, z):
-		return maxf(h, bridge_deck_height_at(x, z))
+		h = maxf(h, bridge_deck_height_at(x, z))
+	if is_on_pier(x, z):
+		h = maxf(h, pier_deck_height())
 	return h
 
 static func is_in_water(x: float, z: float) -> bool:
-	if is_on_bridge(x, z):
+	if is_on_bridge(x, z) or is_on_pier(x, z):
 		return false
 	return height_at(x, z) < WATER_LEVEL_METERS
 
@@ -95,7 +110,7 @@ static func can_cross_village_wall(x0: float, z0: float, x1: float, z1: float) -
 		return true
 	var mid := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5)
 	for g in VILLAGE_GATES:
-		if mid.distance_to(g) <= 16.0:
+		if mid.distance_to(g) <= 15.0:
 			return true
 	return false
 

@@ -89,6 +89,9 @@ func duel_challenge(target_char_id: String, mode: String = "WOODEN_YIELD") -> vo
 func talk_end(session_id: String) -> void:
 	send_op("C_TALK_END", {"session_id": session_id})
 
+func gather_resource(node_hint: String = "") -> void:
+	send_op("C_GATHER_RESOURCE", {"node_hint": node_hint})
+
 func send_opus_frame(frame: PackedByteArray) -> void:
 	if _voice_ws.get_ready_state() == WebSocketPeer.STATE_OPEN and frame.size() > 0:
 		_voice_ws.send(frame)

@@ -39,6 +39,7 @@ func _ready() -> void:
 	_creator_ui.preview_changed.connect(func(app: Dictionary, eq: Dictionary) -> void:
 		_player.avatar().apply_locked_appearance(app)
 		_player.avatar().apply_equipment_layers(eq)
+		_player.update_fpp_weapon(str(eq.get("PRIMARY_WEAPON", "")))
 	)
 	_creator_ui.login_requested.connect(func(uname: String) -> void:
 		_net.send_hello(uname)
@@ -87,7 +88,9 @@ func _ready() -> void:
 	_net.welcome_received.connect(_on_server_welcome)
 	_net.snapshot_received.connect(_on_world_snapshot)
 	_net.inventory_synced.connect(func(d: Dictionary) -> void:
-		_player.avatar().apply_equipment_layers(d.get("equipment", {}))
+		var eq: Dictionary = d.get("equipment", {})
+		_player.avatar().apply_equipment_layers(eq)
+		_player.update_fpp_weapon(str(eq.get("PRIMARY_WEAPON", "")))
 		_hud.update_inventory(d)
 	)
 	_net.skills_synced.connect(_hud.update_skills)
@@ -111,7 +114,10 @@ func _ready() -> void:
 	)
 	_net.permadeath_triggered.connect(_hud.show_permadeath)
 	_net.server_error.connect(func(e: Dictionary) -> void:
-		_hud.show_banner(str(e.get("message", "Action failed")), Color(1.0, 0.42, 0.36))
+		var msg := str(e.get("message", "Action failed"))
+		if _creator_ui.visible:
+			_creator_ui.set_auth_notice(msg)
+		_hud.show_banner(msg, Color(1.0, 0.42, 0.36))
 	)
 
 	_net.connect_to_server()
@@ -137,8 +143,6 @@ func _on_character_created(payload: Dictionary) -> void:
 	_player.avatar().apply_locked_appearance(payload.get("appearance", {}))
 	_player.avatar().set_character_identity("local", str(payload.get("name", "Wanderer")), "LAWFUL")
 	_net.send_op("C_CREATE_CHARACTER", payload)
-	_player.controls_locked = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _on_server_welcome(data: Dictionary) -> void:
 	var ch: Dictionary = data.get("character", {})
@@ -156,13 +160,50 @@ func _on_server_welcome(data: Dictionary) -> void:
 
 func _on_combat_event(ev: Dictionary) -> void:
 	_hud.flash_skill_bar()
+	var att_id: String = str(ev.get("attacker_id", ""))
+	if _remote_entities.has(att_id):
+		var att_av: CharacterAvatar = _remote_entities[att_id]
+		att_av.play_sword_slash()
+
 	var kind: String = str(ev.get("type", ""))
-	if kind in ["MONSTER_PARRIED", "BOSS_PARRIED"] or bool(ev.get("poise_broken", false)):
+	var is_parry: bool = kind in ["MONSTER_PARRIED", "BOSS_PARRIED"] or bool(ev.get("parried", false)) or bool(ev.get("poise_broken", false))
+	if is_parry:
 		_hud.show_banner("ACTIVE PARRY! Poise Broken (0 Damage)", Color(1.0, 0.90, 0.32))
 	elif kind == "PVE_STRIKE":
 		_hud.show_banner("Hit %s for %.0f DMG" % [str(ev.get("target_name", "Target")), float(ev.get("damage", 0.0))], Color(0.98, 0.80, 0.42))
+	elif kind == "PVP_STRIKE":
+		_hud.show_banner("Strike for %.0f DMG" % float(ev.get("damage", 0.0)), Color(0.98, 0.68, 0.34))
 	elif kind == "MONSTER_HIT":
 		_hud.show_banner("Took %.0f DMG!" % float(ev.get("damage", 0.0)), Color(1.0, 0.36, 0.30))
+
+	if ev.has("x") and ev.has("z"):
+		var vx: float = float(ev["x"])
+		var vz: float = float(ev["z"])
+		var vy: float = WorldHeight.surface_height_at(vx, vz) + 1.15
+		var col := Color(1.0, 0.92, 0.34) if is_parry else (Color(0.38, 0.86, 1.0) if str(ev.get("skill_id", "")) != "BASIC_SLASH" else Color(1.0, 0.42, 0.28))
+		_spawn_combat_vfx(Vector3(vx, vy, vz), col)
+
+func _spawn_combat_vfx(pos: Vector3, col: Color) -> void:
+	var burst := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.28
+	sphere.height = 0.56
+	burst.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.82)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.6
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	burst.material_override = mat
+	burst.position = pos
+	add_child(burst)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(burst, "scale", Vector3(2.8, 2.8, 2.8), 0.22)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.22)
+	tw.set_parallel(false)
+	tw.tween_callback(burst.queue_free)
 
 func _on_player_move_input(dir_x: float, dir_z: float, yaw: float, sprint: bool) -> void:
 	_streamer.update_around(_player.global_position)
@@ -199,6 +240,21 @@ func _closest_nearby(want_kind: int, max_dist: float) -> Dictionary:
 			best = item
 	return best
 
+func _nearest_gathering_node(pos: Vector2) -> Dictionary:
+	var sanctuaries: Array[Vector2] = [
+		Vector2(-1280.0, -1160.0), Vector2(-920.0, 1380.0),
+		Vector2(980.0, 1290.0), Vector2(-1450.0, 420.0),
+	]
+	for sc in sanctuaries:
+		if pos.distance_to(sc) <= 24.0:
+			return {"hint": "HERB", "prompt": "[G] Harvest Crimson Bloodroot Herb"}
+	var biome: String = WorldHeight.biome_at(pos.x, pos.y)
+	if WorldHeight.is_on_pier(pos.x, pos.y) or pos.distance_to(Vector2(-820.0, -120.0)) <= 28.0 or WorldHeight.is_in_water(pos.x, pos.y) or biome == "EMERALD_RIVER_LAKE":
+		return {"hint": "FISH", "prompt": "[G] Cast Fishing Line (Emerald River / Misty Lake)"}
+	if biome == "FOOTHILL_RUINS_QUARRY" or pos.distance_to(Vector2(1380.0, -1220.0)) <= 45.0 or pos.distance_to(Vector2(1260.0, 1410.0)) <= 45.0:
+		return {"hint": "MINE", "prompt": "[G] Mine Iron & Silver Ore Seam"}
+	return {}
+
 func _on_interact_pressed() -> void:
 	var corpse := _closest_nearby(4, 6.5)
 	if not corpse.is_empty():
@@ -215,6 +271,14 @@ func _on_interact_pressed() -> void:
 		_net.interact_npc("BOUNTY_BOARD", "INSPECT")
 	elif pos.distance_to(Vector2(-260.0, -215.0)) <= 16.0:
 		_net.interact_npc("MOTEL_DESK", "INSPECT")
+	elif pos.distance_to(Vector2(-175.0, -90.0)) <= 24.0:
+		_net.interact_npc("RESTAURANT_TERRACE", "INSPECT")
+	elif pos.distance_to(Vector2(190.0, 175.0)) <= 26.0:
+		_net.interact_npc("DOJO_YARD", "INSPECT")
+	else:
+		var gnode := _nearest_gathering_node(pos)
+		if not gnode.is_empty():
+			_net.gather_resource(str(gnode["hint"]))
 
 func _on_talk_pressed() -> void:
 	if not _active_voice_session.is_empty():
@@ -266,7 +330,8 @@ func _on_world_snapshot(snap: Dictionary) -> void:
 		var kind: int = int(item.get("Kind", 1))
 		var dname: String = str(item.get("Name", eid))
 		var avatar: CharacterAvatar
-		if _remote_entities.has(eid):
+		var is_new := not _remote_entities.has(eid)
+		if not is_new:
 			avatar = _remote_entities[eid]
 		else:
 			avatar = CharacterAvatar.new()
@@ -299,7 +364,13 @@ func _on_world_snapshot(snap: Dictionary) -> void:
 
 		var ex: float = float(item.get("X", 0.0))
 		var ez: float = float(item.get("Z", 0.0))
-		avatar.global_position = avatar.global_position.lerp(Vector3(ex, WorldHeight.surface_height_at(ex, ez), ez), 0.55)
+		var target_pos := Vector3(ex, WorldHeight.surface_height_at(ex, ez), ez)
+		if is_new:
+			avatar.global_position = target_pos
+		else:
+			var move_speed: float = avatar.global_position.distance_to(target_pos) * 20.0
+			avatar.global_position = avatar.global_position.lerp(target_pos, 0.55)
+			avatar.animate_motion(move_speed, 0.05)
 		if item.has("Yaw"):
 			avatar.rotation.y = float(item["Yaw"])
 
@@ -326,5 +397,10 @@ func _on_world_snapshot(snap: Dictionary) -> void:
 		_hud.set_prompt("[G] Check Red Player Bounty Board")
 	elif pos.distance_to(Vector2(-260.0, -215.0)) <= 16.0:
 		_hud.set_prompt("[G] Rent Motel Room / Safe Sleep")
+	elif pos.distance_to(Vector2(-175.0, -90.0)) <= 24.0:
+		_hud.set_prompt("[G] Enter Golden Hearth Restaurant / Short Rest")
+	elif pos.distance_to(Vector2(190.0, 175.0)) <= 26.0:
+		_hud.set_prompt("[G] Knight Dojo Drills & Wooden Sparring")
 	else:
-		_hud.set_prompt("")
+		var gnode := _nearest_gathering_node(pos)
+		_hud.set_prompt(str(gnode.get("prompt", "")) if not gnode.is_empty() else "")

@@ -45,6 +45,7 @@ const FACE_PRESETS: Array[String] = [
 	"anime_03",
 	"anime_04",
 	"anime_05",
+	"anime_06",
 ]
 
 const HAIR_STYLES: Array[String] = [
@@ -56,6 +57,7 @@ const HAIR_STYLES: Array[String] = [
 	"topknot",
 	"braided",
 	"swept",
+	"short_crop",
 ]
 
 const HAIR_COLORS: Array[String] = [
@@ -133,7 +135,7 @@ const TWELVE_PRESETS: Array[Dictionary] = [
 	{"id": "amber_herbalist", "label": "7. Amber Herbalist", "name": "Koharu", "trait": "STEADY_HANDS", "face": "anime_girl", "hair_s": "braided", "hair_c": "#d6ad4e", "eye": "#d49a2a", "skin": "#fae0cf", "height": 163.0, "build": "Lean", "mark": "None", "tint": "#5a3c22", "equip": {"UNDER_TUNIC": "tunic_linen_starter", "BACKPACK": "backpack_explorer_pack", "PRIMARY_WEAPON": "dagger_bone_hunting", "ARTIFACT": "artifact_amber_charm"}},
 	{"id": "golden_quartermaster", "label": "8. Golden Quartermaster", "name": "Goro", "trait": "SILVER_TONGUE", "face": "anime_04", "hair_s": "swept", "hair_c": "#d6ad4e", "eye": "#8b5a2b", "skin": "#b6805a", "height": 177.0, "build": "Balanced", "mark": "Heterochromia", "tint": "#5a2b62", "equip": {"CLOAK": "cloak_traveler_wool", "BACKPACK": "backpack_pelt_sling", "PRIMARY_WEAPON": "sword_iron_long", "ARTIFACT": "artifact_silver_signet"}},
 	{"id": "obsidian_ronin", "label": "9. Obsidian Ronin", "name": "Kuroha", "trait": "NIGHT_SIGHT", "face": "anime_05", "hair_s": "topknot", "hair_c": "#14161f", "eye": "#505a68", "skin": "#e4b99b", "height": 179.0, "build": "Athletic", "mark": "Silver Lock", "tint": "#1c202c", "equip": {"CLOAK": "cloak_shadow_panther", "PRIMARY_WEAPON": "blade_silver_fang", "ARTIFACT": "artifact_sword_god_crest"}},
-	{"id": "forge_apprentice", "label": "10. Forge Apprentice", "name": "Tetsu", "trait": "STEADY_HANDS", "face": "anime_01", "hair_s": "spiky", "hair_c": "#942424", "eye": "#8b5a2b", "skin": "#e4b99b", "height": 183.0, "build": "Broad", "mark": "None", "tint": "#5a3c22", "equip": {"CHEST_ARMOR": "chest_boar_leather", "GLOVES": "gloves_steel_gauntlets", "PRIMARY_WEAPON": "sword_iron_long", "ARTIFACT": "artifact_goblin_warhorn"}},
+	{"id": "forge_apprentice", "label": "10. Forge Apprentice", "name": "Tetsu", "trait": "STEADY_HANDS", "face": "anime_06", "hair_s": "short_crop", "hair_c": "#942424", "eye": "#8b5a2b", "skin": "#e4b99b", "height": 183.0, "build": "Broad", "mark": "None", "tint": "#5a3c22", "equip": {"CHEST_ARMOR": "chest_boar_leather", "GLOVES": "gloves_steel_gauntlets", "PRIMARY_WEAPON": "sword_iron_long", "ARTIFACT": "artifact_goblin_warhorn"}},
 	{"id": "skyward_cartographer", "label": "11. Skyward Cartographer", "name": "Sora", "trait": "SILVER_TONGUE", "face": "anime_girl", "hair_s": "twin_tails", "hair_c": "#305898", "eye": "#2490a6", "skin": "#fae0cf", "height": 172.0, "build": "Balanced", "mark": "Cheek Freckles", "tint": "#26487a", "equip": {"BACKPACK": "backpack_explorer_pack", "CLOAK": "cloak_traveler_wool", "PRIMARY_WEAPON": "bow_ashwood_hunter", "ARTIFACT": "artifact_heart_root_core"}},
 	{"id": "twilight_tracker", "label": "12. Twilight Beast-Tracker", "name": "Takeru", "trait": "BROAD_SHOULDERS", "face": "anime_03", "hair_s": "ponytail", "hair_c": "#4e3e32", "eye": "#c87a1c", "skin": "#cfa07e", "height": 180.0, "build": "Athletic", "mark": "Runic Birthmark", "tint": "#5a3c22", "equip": {"CLOAK": "cloak_wolf_hide", "CHEST_ARMOR": "chest_boar_leather", "PRIMARY_WEAPON": "spear_blood_tusk", "ARTIFACT": "artifact_bear_claw_crest"}},
 ]
@@ -232,11 +234,36 @@ func _build_ui() -> void:
 	)
 	vbox.add_child(_height_slider)
 
+	var act_row := HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(act_row)
+
+	var rand_btn := Button.new()
+	rand_btn.text = "Randomize Look"
+	rand_btn.custom_minimum_size = Vector2(130, 42)
+	rand_btn.pressed.connect(_randomize_look)
+	act_row.add_child(rand_btn)
+
 	_submit_btn = Button.new()
+	_submit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_submit_btn.text = "Enter Desa Pemula (Lock Identity Forever)"
 	_submit_btn.custom_minimum_size = Vector2(0, 42)
 	_submit_btn.pressed.connect(_on_submit)
-	vbox.add_child(_submit_btn)
+	act_row.add_child(_submit_btn)
+
+func _randomize_look() -> void:
+	_face_opt.selected = randi() % FACE_PRESETS.size()
+	_hair_style_opt.selected = randi() % HAIR_STYLES.size()
+	_hair_opt.selected = randi() % HAIR_COLORS.size()
+	_eye_opt.selected = randi() % EYE_COLORS.size()
+	_skin_opt.selected = randi() % SKIN_TONES.size()
+	_build_opt.selected = randi() % BUILDS.size()
+	_birthmark_opt.selected = randi() % BIRTHMARKS.size()
+	_outfit_opt.selected = randi() % OUTFIT_TINTS.size()
+	var rh: float = float(155 + (randi() % 41))
+	_height_slider.value = rh
+	_height_label.text = "Height: %d cm" % int(rh)
+	_emit_preview()
 
 func _make_option(parent: Control, prefix: String, items: Array[String]) -> OptionButton:
 	var opt := OptionButton.new()
@@ -308,5 +335,5 @@ func _on_submit() -> void:
 		"voice_profile": VOICE_PROFILES[_voice_opt.selected],
 		"appearance": _current_appearance(),
 	}
+	set_auth_notice("Summoning citizen into Desa Pemula...")
 	character_submitted.emit(payload)
-	visible = false

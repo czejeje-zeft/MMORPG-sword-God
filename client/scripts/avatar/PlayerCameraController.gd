@@ -27,7 +27,8 @@ var _cam_pivot: Node3D
 var _spring_arm: SpringArm3D
 var _camera: Camera3D
 var _fpp_viewmodel: Node3D
-var _fpp_sword: MeshInstance3D
+var _fpp_sword: Node3D
+var _last_fpp_weapon_id: String = "__init__"
 
 func _ready() -> void:
 	var col := CollisionShape3D.new()
@@ -56,17 +57,16 @@ func _ready() -> void:
 	_camera.current = true
 	_spring_arm.add_child(_camera)
 
-	# Detailed 3D FPP Forged Medieval Longsword Viewmodel (visible only in True FPP mode)
+	# Detailed 3D FPP Forged Medieval Weapon Viewmodel (visible only in True FPP mode)
 	_fpp_viewmodel = Node3D.new()
 	_fpp_viewmodel.visible = false
 	_camera.add_child(_fpp_viewmodel)
 
-	var sword_root := Node3D.new()
-	sword_root.position = Vector3(0.40, -0.58, -0.64)
-	sword_root.rotation_degrees = Vector3(-18.0, -24.0, -14.0)
-	_fpp_viewmodel.add_child(sword_root)
-	ModelLibrary.spawn_normalized("sword_longsword", 1.15, sword_root, Vector3.ZERO, 0.0)
-	_fpp_sword = null
+	_fpp_sword = Node3D.new()
+	_fpp_sword.position = Vector3(0.40, -0.58, -0.64)
+	_fpp_sword.rotation_degrees = Vector3(-18.0, -24.0, -14.0)
+	_fpp_viewmodel.add_child(_fpp_sword)
+	update_fpp_weapon("")
 
 	position = Vector3(0.0, WorldHeight.surface_height_at(0.0, -26.0), -26.0)
 	_yaw = PI
@@ -76,6 +76,61 @@ func _ready() -> void:
 
 func avatar() -> CharacterAvatar:
 	return _avatar
+
+func update_fpp_weapon(weapon_id: String) -> void:
+	if _fpp_sword == null or weapon_id == _last_fpp_weapon_id:
+		return
+	_last_fpp_weapon_id = weapon_id
+	for ch in _fpp_sword.get_children():
+		ch.queue_free()
+	if weapon_id.contains("bow"):
+		var bow_mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.02
+		cm.bottom_radius = 0.02
+		cm.height = 0.95
+		bow_mi.mesh = cm
+		var bm := StandardMaterial3D.new()
+		bm.albedo_color = Color(0.48, 0.28, 0.14)
+		bow_mi.material_override = bm
+		_fpp_sword.add_child(bow_mi)
+	elif weapon_id.contains("spear"):
+		var shaft := MeshInstance3D.new()
+		var scm := CylinderMesh.new()
+		scm.top_radius = 0.018
+		scm.bottom_radius = 0.018
+		scm.height = 1.45
+		shaft.mesh = scm
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.44, 0.28, 0.18)
+		shaft.material_override = sm
+		_fpp_sword.add_child(shaft)
+		var tip := MeshInstance3D.new()
+		var tcm := CylinderMesh.new()
+		tcm.top_radius = 0.004
+		tcm.bottom_radius = 0.042
+		tcm.height = 0.26
+		tip.mesh = tcm
+		tip.position = Vector3(0.0, 0.82, 0.0)
+		var tm := StandardMaterial3D.new()
+		tm.albedo_color = Color(0.84, 0.88, 0.96)
+		tm.metallic = 0.85
+		tm.roughness = 0.22
+		tip.material_override = tm
+		_fpp_sword.add_child(tip)
+	elif weapon_id.contains("wooden"):
+		var wmi := MeshInstance3D.new()
+		var wbox := BoxMesh.new()
+		wbox.size = Vector3(0.055, 0.92, 0.032)
+		wmi.mesh = wbox
+		var wmat := StandardMaterial3D.new()
+		wmat.albedo_color = Color(0.68, 0.48, 0.28)
+		wmat.roughness = 0.85
+		wmi.material_override = wmat
+		_fpp_sword.add_child(wmi)
+	else:
+		var scale_h := 1.32 if (weapon_id.contains("greatsword") or weapon_id.contains("cleaver")) else (0.58 if weapon_id.contains("dagger") else 1.15)
+		ModelLibrary.spawn_normalized("sword_longsword", scale_h, _fpp_sword, Vector3.ZERO, 0.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and not controls_locked:
@@ -140,7 +195,8 @@ func sit_at_world_seat(seat_pos: Vector3, look_at_pos: Vector3) -> void:
 	global_position = seat_pos
 	_avatar.set_seated(true)
 	var dir := look_at_pos - seat_pos
-	_yaw = atan2(dir.x, dir.z)
+	_yaw = atan2(-dir.x, -dir.z)
+	_cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 	_avatar.rotation.y = _yaw
 
 func stand_up() -> void:
@@ -153,8 +209,8 @@ func _trigger_slash(action: String, skill_id: String) -> void:
 	_avatar.play_sword_slash()
 	if is_fpp and _fpp_sword:
 		var tw := create_tween()
-		tw.tween_property(_fpp_sword, "rotation_degrees", Vector3(-88.0, -42.0, 28.0), 0.09)
-		tw.tween_property(_fpp_sword, "rotation_degrees", Vector3(-28.0, 14.0, -12.0), 0.16)
+		tw.tween_property(_fpp_sword, "rotation_degrees", Vector3(-84.0, 26.0, 32.0), 0.09)
+		tw.tween_property(_fpp_sword, "rotation_degrees", Vector3(-18.0, -24.0, -14.0), 0.16)
 	combat_action_triggered.emit(action, skill_id, _yaw)
 
 func _physics_process(delta: float) -> void:

@@ -80,18 +80,26 @@ def validate_cross_file_integrity(client_root: Path) -> list[str]:
     errs = []
     creator_text = (client_root / "scripts/ui/CharacterCreatorUI.gd").read_text()
     avatar_text = (client_root / "scripts/avatar/CharacterAvatar.gd").read_text()
+    hud_text = (client_root / "scripts/ui/DiegeticHUD.gd").read_text()
+    world_text = (client_root / "scripts/world/WorldHeight.gd").read_text()
     net_text = (client_root / "scripts/net/NetworkClient.gd").read_text()
     main_text = (client_root / "scripts/MainGame.gd").read_text()
 
     if creator_text.count('"equip":') < 12:
         errs.append("CharacterCreatorUI.gd: expected at least 12 Archetype Presets")
-    for op in ["C_AUTH_HELLO", "S_AUTH_STATUS", "S_INVENTORY_SYNC", "S_CORPSE_MENU", "S_ECON_MENU", "S_SKILLS_SYNC"]:
+    for op in ["C_AUTH_HELLO", "S_AUTH_STATUS", "S_INVENTORY_SYNC", "S_CORPSE_MENU", "S_ECON_MENU", "S_SKILLS_SYNC", "C_GATHER_RESOURCE"]:
         if op not in net_text:
             errs.append(f"NetworkClient.gd: missing protocol handler for {op}")
     for species in ["horned_rabbit", "forest_stag", "giant_pike", "ancient_treant", "boss_root_guardian", "boss_warchief_krag", "boss_ashen_knight"]:
         if species not in avatar_text:
             errs.append(f"CharacterAvatar.gd: missing 3D monster silhouette for {species}")
-    for fn in ["inventory_synced", "corpse_menu_received", "econ_menu_received", "convert_to_corpse_drop", "update_monster_hp"]:
+    if "_anim_pivot" not in avatar_text or "short_crop" not in avatar_text:
+        errs.append("CharacterAvatar.gd: missing _anim_pivot hierarchy or short_crop hair style")
+    if '"POTION"' not in hud_text or '"TANNER_TAILOR"' not in hud_text or '"CRAFT"' not in hud_text:
+        errs.append("DiegeticHUD.gd: missing POTION/TANNER_TAILOR/CRAFT wiring")
+    if "is_on_pier" not in world_text:
+        errs.append("WorldHeight.gd: missing is_on_pier parity helper")
+    for fn in ["inventory_synced", "corpse_menu_received", "econ_menu_received", "convert_to_corpse_drop", "update_monster_hp", "gather_resource", "update_fpp_weapon"]:
         if fn not in main_text:
             errs.append(f"MainGame.gd: missing live wiring for {fn}")
     return errs

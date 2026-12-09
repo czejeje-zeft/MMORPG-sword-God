@@ -48,7 +48,7 @@ func _run_tour() -> void:
 		"appearance": {
 			"face_preset": "anime_01",
 			"eye_color": "#2b6cd4",
-			"hair_style": "layered_01",
+			"hair_style": "spiky",
 			"hair_color": "#181a24",
 			"skin_tone": "#f2d1be",
 			"height_cm": 176.0,

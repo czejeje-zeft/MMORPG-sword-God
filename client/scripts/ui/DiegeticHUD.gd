@@ -454,7 +454,7 @@ func update_inventory(data: Dictionary) -> void:
 	var equip: Dictionary = data.get("equipment", {})
 	var eq_lbl := Label.new()
 	var parts: Array[String] = []
-	for slot in ["PRIMARY_WEAPON", "SECONDARY_WEAPON", "ARTIFACT", "CHEST_ARMOR", "CLOAK", "UNDER_TUNIC", "BACKPACK"]:
+	for slot in ["PRIMARY_WEAPON", "SECONDARY_WEAPON", "ARTIFACT", "UNDER_TUNIC", "TROUSERS", "BOOTS", "CHEST_ARMOR", "CLOAK", "GLOVES", "BELT_SCABBARD", "BACKPACK"]:
 		if equip.has(slot) and not str(equip[slot]).is_empty():
 			parts.append("%s: %s" % [slot, str(equip[slot])])
 	eq_lbl.text = "Equipped: " + (", ".join(parts) if parts.size() > 0 else "Unarmed Citizen")
@@ -482,7 +482,7 @@ func update_inventory(data: Dictionary) -> void:
 			b.text = "Unequip" if equipped else "Equip"
 			b.pressed.connect(func() -> void: equip_item_requested.emit(uid, not equipped))
 			row.add_child(b)
-		elif cat in ["FOOD", "CONSUMABLE", "MEDICINE"]:
+		elif cat in ["FOOD", "CONSUMABLE", "MEDICINE", "POTION"]:
 			var ub := Button.new()
 			ub.text = "Consume/Use"
 			ub.pressed.connect(func() -> void: use_item_requested.emit(uid))
@@ -544,16 +544,18 @@ func open_econ_menu(data: Dictionary) -> void:
 				l.text = "[%s] %s — Bounty: %d C" % [str(b.get("flag", "")), str(b.get("name", b.get("char_id", ""))), int(b.get("bounty_copper", 0))]
 				_econ_list.add_child(l)
 	elif shop_type == "MOTEL":
-		_econ_sub.text = "Rent a private locked room (8C/day) before Safe Sleep (Logout)!"
+		_econ_sub.text = "Rent a private locked room before Safe Sleep (Logout) — Standard 100C/d, Deluxe 250C/d"
 		for rm in data.get("rooms", []):
 			if rm is Dictionary:
 				var rnum: int = int(rm.get("room_number", 1))
 				var occ := bool(rm.get("occupied", false))
 				var mine := bool(rm.get("is_mine", false))
+				var rate: int = int(rm.get("daily_rate_copper", 100))
+				var tier: String = str(rm.get("tier", "STANDARD"))
 				var row := HBoxContainer.new()
 				var rl := Label.new()
 				rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				rl.text = "Room #%d — %s" % [rnum, ("YOUR LEASE" if mine else ("Occupied" if occ else "Available (8 C/day)"))]
+				rl.text = "Room #%d [%s] — %s" % [rnum, tier, ("YOUR LEASE" if mine else ("Occupied" if occ else "Available (%d C/day)" % rate))]
 				row.add_child(rl)
 				if mine:
 					var sb := Button.new()
@@ -562,7 +564,7 @@ func open_econ_menu(data: Dictionary) -> void:
 					row.add_child(sb)
 				elif not occ:
 					var rb := Button.new()
-					rb.text = "Rent 1d (8C)"
+					rb.text = "Rent 1d (%d C)" % rate
 					rb.pressed.connect(func() -> void: npc_action_requested.emit(_active_npc_id, "RENT_MOTEL", {"room_number": rnum, "days": 1}))
 					row.add_child(rb)
 				_econ_list.add_child(row)
@@ -581,7 +583,7 @@ func open_econ_menu(data: Dictionary) -> void:
 				sb.pressed.connect(func() -> void: npc_action_requested.emit(_active_npc_id, "SEMINAR", {"skill_id": sid}))
 				_econ_list.add_child(sb)
 		elif shop_type == "DOJO":
-			for sk in ["one_handed_sword", "parry_poise", "two_handed_sword", "spear"]:
+			for sk in ["one_handed_sword", "parry_poise", "two_handed_sword", "spear", "dagger", "bow_archery", "shield_guard"]:
 				var sid: String = sk
 				var sb := Button.new()
 				sb.text = "Wooden Dojo Drill: %s (12 Copper, Safe up to Lv 25)" % sid.capitalize()
@@ -592,6 +594,33 @@ func open_econ_menu(data: Dictionary) -> void:
 			sc.text = "Sell Hauled Whole Carcass to Butcher"
 			sc.pressed.connect(func() -> void: npc_action_requested.emit(_active_npc_id, "SELL_CARCASS", {}))
 			_econ_list.add_child(sc)
+
+		var rec_arr: Array = data.get("recipes", [])
+		if not rec_arr.is_empty():
+			var rhdr := Label.new()
+			rhdr.text = "--- Artisan Crafting Blueprints ---"
+			rhdr.modulate = Color(0.98, 0.86, 0.46)
+			_econ_list.add_child(rhdr)
+			for rec in rec_arr:
+				if not (rec is Dictionary):
+					continue
+				var rid: String = str(rec.get("recipe_id", ""))
+				var oname: String = str(rec.get("output_name", rid))
+				var fee: int = int(rec.get("fee_copper", 0))
+				var ing_parts: Array[String] = []
+				for ing in rec.get("inputs", []):
+					if ing is Dictionary:
+						ing_parts.append("%dx %s" % [int(ing.get("qty", 1)), str(ing.get("name", ing.get("template_id", "")))])
+				var rrow := HBoxContainer.new()
+				var rlbl := Label.new()
+				rlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				rlbl.text = "%s [%s]" % [oname, ", ".join(ing_parts)]
+				rrow.add_child(rlbl)
+				var cb := Button.new()
+				cb.text = "Craft (%d C)" % fee
+				cb.pressed.connect(func() -> void: npc_action_requested.emit(_active_npc_id, "CRAFT", {"recipe_id": rid}))
+				rrow.add_child(cb)
+				_econ_list.add_child(rrow)
 
 		for it in data.get("items", []):
 			if not (it is Dictionary):
@@ -609,7 +638,7 @@ func open_econ_menu(data: Dictionary) -> void:
 			_econ_list.add_child(row)
 
 		# Let player also sell/mint their own bag items cleanly
-		if shop_type in ["BLACKSMITH", "MARKET_VENDOR", "TAILOR", "ALCHEMIST_HEALER", "VILLAGE_CHIEF", "BUTCHER", "CARPENTER"]:
+		if shop_type in ["BLACKSMITH", "MARKET_VENDOR", "TANNER_TAILOR", "ALCHEMIST_HEALER", "VILLAGE_CHIEF", "BUTCHER", "CARPENTER", "MILLER_BAKER"]:
 			var sl_hdr := Label.new()
 			sl_hdr.text = "--- Your Bag Items to Sell / Mint ---"
 			sl_hdr.modulate = Color(0.75, 0.88, 0.98)

@@ -232,11 +232,18 @@ func _biome_splat_weights(x: float, y: float, z: float) -> Color:
 	# Encodes PBR texture splat weights: R=Cobblestone, G=Meadow Grass, B=Sand/Earth, A=Brightness
 	if y < WorldHeight.WATER_LEVEL_METERS + 0.85:
 		return Color(0.0, 0.15, 0.85, 0.90) # Sandy riverbank & lakebed
+	# Outer main approach roads (West Gate -> Emerald West Bridge & South Caravan Road)
+	if absf(z) < 11.0 and x <= -460.0 and x >= -1150.0:
+		return Color(0.75, 0.05, 0.20, 0.95)
+	if absf(x) < 11.0 and z <= -460.0 and z >= -1000.0:
+		return Color(0.35, 0.15, 0.50, 0.95)
 	var b: String = WorldHeight.biome_at(x, z)
 	match b:
 		"DESA_PEMULA":
-			# Paved medieval cobblestone plaza & cardinal roads; lush green village lawns elsewhere
-			if absf(x) < 16.0 or absf(z) < 16.0 or Vector2(x, z).length() < 76.0:
+			# Paved medieval cobblestone plaza, cardinal roads, & paths to Market/Restaurant/Dojo
+			var on_main_road := absf(x) < 16.0 or absf(z) < 16.0 or Vector2(x, z).length() < 76.0
+			var on_district_path := (x >= 80.0 and x <= 320.0 and absf(z + 150.0) < 12.0) or (x >= -240.0 and x <= -70.0 and absf(z + 120.0) < 12.0) or (x >= 110.0 and x <= 230.0 and absf(z - 175.0) < 12.0)
+			if on_main_road or on_district_path:
 				return Color(0.95, 0.05, 0.0, 0.96)
 			return Color(0.08, 0.92, 0.0, 0.94)
 		"OUTER_FARMLANDS":

@@ -40,11 +40,17 @@ def main() -> int:
         "0.025", "0.023", "460.0", "560.0", "650.0",
         "1650.0", "1600.0", "-880.0", "0.0032", "110.0",
         "68.0", "980.0", "120.0", "210.0",
+        "-1110.0", "-800.0", "-1060.0", "-910.0",
+        "-844.0", "-796.0", "5.2", "4.5",
     ]
     for c in required_constants:
-        if c not in go_src or c not in gd_src:
+        alt = c[:-2] if c.endswith(".0") else c
+        if (c not in go_src and alt not in go_src) or (c not in gd_src and alt not in gd_src):
             print(f"PARITY MISMATCH: constant {c} missing in Go or GDScript heightmap!")
             return 1
+    if "IsOnPier" not in go_src or "is_on_pier" not in gd_src or "SurfaceHeightAt" not in go_src or "surface_height_at" not in gd_src:
+        print("PARITY MISMATCH: missing pier/surface height parity helper!")
+        return 1
 
     water_level = -1.2
     dry_landmarks = [

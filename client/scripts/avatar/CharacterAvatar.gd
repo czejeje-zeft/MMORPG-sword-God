@@ -15,6 +15,7 @@ var is_corpse: bool = false
 var species_id: String = ""
 
 var _model_root: Node3D
+var _anim_pivot: Node3D
 var _visual_node: Node3D
 var _hair_anchor: Node3D
 var _equip_anchor: Node3D
@@ -32,21 +33,28 @@ var _base_height_m: float = 1.76
 var _current_model_key: String = ""
 var _outfit_tint: Color = Color(0.18, 0.28, 0.48)
 var _last_equip: Dictionary = {}
+var _last_appearance_sig: String = ""
+var _last_equip_sig: String = ""
+var _last_npc_sig: String = ""
+var _mat_cache: Dictionary = {}
 
 func _ready() -> void:
 	_model_root = Node3D.new()
 	add_child(_model_root)
+
+	_anim_pivot = Node3D.new()
+	_model_root.add_child(_anim_pivot)
 
 	_hair_anchor = Node3D.new()
 	_equip_anchor = Node3D.new()
 	_weapon_anchor = Node3D.new()
 	_artifact_anchor = Node3D.new()
 	_monster_extras = Node3D.new()
-	_model_root.add_child(_hair_anchor)
-	_model_root.add_child(_equip_anchor)
-	_model_root.add_child(_weapon_anchor)
-	_model_root.add_child(_artifact_anchor)
-	_model_root.add_child(_monster_extras)
+	_anim_pivot.add_child(_hair_anchor)
+	_anim_pivot.add_child(_equip_anchor)
+	_anim_pivot.add_child(_weapon_anchor)
+	_anim_pivot.add_child(_artifact_anchor)
+	_anim_pivot.add_child(_monster_extras)
 
 	_nameplate = Label3D.new()
 	_nameplate.position = Vector3(0.0, 2.08, 0.0)
@@ -106,13 +114,13 @@ func _process(delta: float) -> void:
 		if _monster_extras:
 			_monster_extras.rotation.y += delta * 0.9
 		return
-	if _visual_node == null:
+	if _anim_pivot == null:
 		return
-	# Natural living breathing animation + subtle idle posture sway (even while seated!)
+	# Natural living breathing animation + subtle idle posture sway across GLB + attachments!
 	var breath: float = sin(_anim_time * 2.4) * 0.012
-	_visual_node.scale.y = 1.0 + breath
+	_anim_pivot.scale.y = 1.0 + breath
 	if is_seated:
-		_visual_node.rotation_degrees.z = sin(_anim_time * 1.3) * 1.4
+		_anim_pivot.rotation_degrees.z = sin(_anim_time * 1.3) * 1.4
 
 func _clear_children(node: Node) -> void:
 	if node == null:
@@ -121,6 +129,9 @@ func _clear_children(node: Node) -> void:
 		c.queue_free()
 
 func _make_mat(col: Color, rough: float = 0.65, metal: float = 0.05, emit: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
+	var key := "%.2f_%.2f_%.2f_%.2f_%.2f_%.2f_%.2f" % [col.r, col.g, col.b, rough, metal, emit, alpha]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(col.r, col.g, col.b, alpha)
 	m.roughness = rough
@@ -131,6 +142,7 @@ func _make_mat(col: Color, rough: float = 0.65, metal: float = 0.05, emit: float
 		m.emission_enabled = true
 		m.emission = col
 		m.emission_energy_multiplier = emit
+	_mat_cache[key] = m
 	return m
 
 func _add_part_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -176,7 +188,7 @@ func _safe_color(hex_str: String, fallback: Color) -> Color:
 	return fallback
 
 func set_model(model_key: String, target_height_m: float) -> void:
-	if _model_root == null:
+	if _model_root == null or _anim_pivot == null:
 		return
 	if _current_model_key == model_key and absf(_base_height_m - target_height_m) < 0.02 and _visual_node != null:
 		return
@@ -186,7 +198,7 @@ func set_model(model_key: String, target_height_m: float) -> void:
 		_visual_node.queue_free()
 		_visual_node = null
 	if not model_key.is_empty():
-		_visual_node = ModelLibrary.spawn_normalized(model_key, target_height_m, _model_root, Vector3.ZERO, 180.0)
+		_visual_node = ModelLibrary.spawn_normalized(model_key, target_height_m, _anim_pivot, Vector3.ZERO, 180.0)
 	if _nameplate != null:
 		_nameplate.position = Vector3(0.0, target_height_m + 0.34, 0.0)
 	if _hp_bar_bg != null and _hp_bar_fill != null:
@@ -199,10 +211,22 @@ func apply_locked_appearance(app: Dictionary) -> void:
 	var height_cm: float = float(app.get("height_cm", 176.0))
 	var target_h: float = clampf(height_cm / 100.0, 1.55, 1.95)
 	var preset: String = str(app.get("face_preset", "anime_01"))
+	var build: String = str(app.get("build", "Balanced"))
+	var hair_col_hex: String = str(app.get("hair_color", "#181a24"))
+	var eye_col_hex: String = str(app.get("eye_color", "#2b6cd4"))
+	var skin_col_hex: String = str(app.get("skin_tone", "#f2d1be"))
+	var birthmark: String = str(app.get("birthmark", "None"))
+	var hair_style: String = str(app.get("hair_style", "spiky"))
+	var outfit_hex: String = str(app.get("outfit_tint", "#243b68"))
+	var app_sig := "%s|%.1f|%s|%s|%s|%s|%s|%s|%s" % [preset, height_cm, build, hair_col_hex, eye_col_hex, skin_col_hex, birthmark, hair_style, outfit_hex]
+	if app_sig == _last_appearance_sig and not is_monster and not is_corpse:
+		return
+	_last_appearance_sig = app_sig
+	_last_npc_sig = ""
+
 	var key := "hero_girl" if preset == "anime_girl" else "hero_knight"
 	set_model(key, target_h)
 
-	var build: String = str(app.get("build", "Balanced"))
 	var width_scale: float = 1.0
 	match build:
 		"Lean": width_scale = 0.90
@@ -211,15 +235,13 @@ func apply_locked_appearance(app: Dictionary) -> void:
 		_: width_scale = 1.0
 	_model_root.scale = Vector3(width_scale, 1.0, width_scale)
 
-	_outfit_tint = _safe_color(str(app.get("outfit_tint", "#243b68")), Color(0.18, 0.28, 0.48))
+	_outfit_tint = _safe_color(outfit_hex, Color(0.18, 0.28, 0.48))
 	_clear_children(_hair_anchor)
 
 	var h: float = target_h
-	var hair_col := _safe_color(str(app.get("hair_color", "#181a24")), Color(0.10, 0.11, 0.16))
-	var eye_col := _safe_color(str(app.get("eye_color", "#2b6cd4")), Color(0.17, 0.42, 0.83))
-	var skin_col := _safe_color(str(app.get("skin_tone", "#f2d1be")), Color(0.95, 0.82, 0.75))
-	var birthmark: String = str(app.get("birthmark", "None"))
-	var hair_style: String = str(app.get("hair_style", "spiky"))
+	var hair_col := _safe_color(hair_col_hex, Color(0.10, 0.11, 0.16))
+	var eye_col := _safe_color(eye_col_hex, Color(0.17, 0.42, 0.83))
+	var skin_col := _safe_color(skin_col_hex, Color(0.95, 0.82, 0.75))
 
 	var hair_mat := _make_mat(hair_col, 0.55, 0.08)
 	var eye_mat := _make_mat(eye_col, 0.15, 0.10, 0.65)
@@ -239,7 +261,7 @@ func apply_locked_appearance(app: Dictionary) -> void:
 	elif birthmark == "Runic Birthmark":
 		_add_part_box(_hair_anchor, Vector3(0.024, 0.024, 0.01), Vector3(0.0, h * 0.928, 0.118), _make_mat(Color(0.42, 0.92, 1.0), 0.2, 0.2, 1.6), Vector3(0.0, 0.0, 45.0))
 
-	# Crown hair cap + 8 distinct sculpted 3D anime hair silhouettes
+	# Crown hair cap + 9 distinct sculpted 3D anime hair silhouettes
 	_add_part_sphere(_hair_anchor, Vector3(0.135, 0.125, 0.132), Vector3(0.0, h * 0.935, -0.012), hair_mat)
 	match hair_style:
 		"spiky":
@@ -264,24 +286,39 @@ func apply_locked_appearance(app: Dictionary) -> void:
 		"braided":
 			_add_part_cyl(_hair_anchor, 0.028, 0.016, 0.32, Vector3(-0.09, h * 0.78, 0.075), hair_mat, Vector3(6.0, 0.0, 8.0))
 			_add_part_cyl(_hair_anchor, 0.028, 0.016, 0.32, Vector3(0.09, h * 0.78, 0.075), hair_mat, Vector3(6.0, 0.0, -8.0))
+		"short_crop":
+			_add_part_box(_hair_anchor, Vector3(0.19, 0.075, 0.17), Vector3(0.0, h * 0.945, 0.005), hair_mat, Vector3(-8.0, 0.0, 0.0))
 		_:
 			_add_part_box(_hair_anchor, Vector3(0.22, 0.12, 0.18), Vector3(0.0, h * 0.945, -0.03), hair_mat, Vector3(-16.0, 0.0, 0.0))
 
 	if birthmark == "Silver Lock":
 		_add_part_cyl(_hair_anchor, 0.018, 0.008, 0.15, Vector3(0.055, h * 0.91, 0.105), _make_mat(Color(0.92, 0.95, 1.0), 0.3, 0.2, 0.25), Vector3(18.0, 0.0, -14.0))
 
+	_last_equip_sig = ""
 	if not _last_equip.is_empty():
 		apply_equipment_layers(_last_equip)
+
+func _make_equip_sig(equip: Dictionary) -> String:
+	var keys := equip.keys()
+	keys.sort()
+	var parts: PackedStringArray = [str(_base_height_m), _outfit_tint.to_html(false)]
+	for k in keys:
+		parts.append("%s=%s" % [str(k), str(equip[k])])
+	return "|".join(parts)
 
 func apply_equipment_layers(equip: Dictionary) -> void:
 	if _equip_anchor == null:
 		return
+	if is_monster or is_corpse:
+		return
+	var sig := _make_equip_sig(equip)
+	if sig == _last_equip_sig:
+		return
+	_last_equip_sig = sig
 	_last_equip = equip.duplicate()
 	_clear_children(_equip_anchor)
 	_clear_children(_weapon_anchor)
 	_clear_children(_artifact_anchor)
-	if is_monster or is_corpse:
-		return
 
 	var h: float = _base_height_m
 	# 1. UNDER_TUNIC
@@ -395,6 +432,12 @@ func apply_equipment_layers(equip: Dictionary) -> void:
 		_add_part_sphere(_artifact_anchor, Vector3(0.065, 0.09, 0.065), Vector3(-0.18, h * 0.74, 0.15), _make_mat(acol, 0.12, 0.35, 2.2))
 
 func apply_npc_role_style(role: String, is_child: bool, is_knight: bool) -> void:
+	var npc_sig := "%s|%s|%s" % [role, str(is_child), str(is_knight)]
+	if npc_sig == _last_npc_sig and not is_monster and not is_corpse:
+		return
+	_last_npc_sig = npc_sig
+	_last_appearance_sig = ""
+	_last_equip_sig = ""
 	is_monster = false
 	is_corpse = false
 	_clear_children(_hair_anchor)
@@ -420,6 +463,11 @@ func apply_npc_role_style(role: String, is_child: bool, is_knight: bool) -> void
 			set_model("npc_innkeeper", 1.72)
 
 func convert_to_monster_silhouette(sp_id: String) -> void:
+	if is_monster and not is_corpse and species_id == sp_id and _monster_extras != null and (_monster_extras.get_child_count() > 0 or _visual_node != null):
+		return
+	_last_appearance_sig = ""
+	_last_equip_sig = ""
+	_last_npc_sig = ""
 	is_monster = true
 	is_corpse = false
 	species_id = sp_id
@@ -560,6 +608,9 @@ func update_monster_hp(hp: float, max_hp: float, parry_active: bool = false) -> 
 		_parry_halo.visible = is_monster and parry_active
 
 func convert_to_corpse_drop(sp_id: String, source_type: String, butchered: bool, drops_count: int) -> void:
+	_last_appearance_sig = ""
+	_last_equip_sig = ""
+	_last_npc_sig = ""
 	is_monster = false
 	is_corpse = true
 	species_id = sp_id
@@ -614,19 +665,19 @@ func set_seated(seated: bool) -> void:
 		_model_root.position.y = -0.24 if seated else 0.0
 
 func animate_motion(speed: float, dt: float) -> void:
-	if _visual_node == null or is_seated or is_corpse:
+	if _anim_pivot == null or is_seated or is_corpse:
 		return
 	if speed > 0.2:
 		_walk_phase += dt * speed * 2.4
-		_visual_node.position.y = absf(sin(_walk_phase)) * 0.09
-		_visual_node.rotation_degrees.z = sin(_walk_phase) * 3.8
+		_anim_pivot.position.y = absf(sin(_walk_phase)) * 0.09
+		_anim_pivot.rotation_degrees.z = sin(_walk_phase) * 3.8
 	else:
-		_visual_node.position.y = lerpf(_visual_node.position.y, 0.0, dt * 8.0)
-		_visual_node.rotation_degrees.z = lerpf(_visual_node.rotation_degrees.z, 0.0, dt * 8.0)
+		_anim_pivot.position.y = lerpf(_anim_pivot.position.y, 0.0, dt * 8.0)
+		_anim_pivot.rotation_degrees.z = lerpf(_anim_pivot.rotation_degrees.z, 0.0, dt * 8.0)
 
 func play_sword_slash() -> void:
-	if _visual_node == null or is_corpse:
+	if _anim_pivot == null or is_corpse:
 		return
 	var tw := create_tween()
-	tw.tween_property(_visual_node, "rotation_degrees:y", 225.0, 0.09)
-	tw.tween_property(_visual_node, "rotation_degrees:y", 180.0, 0.18)
+	tw.tween_property(_anim_pivot, "rotation_degrees:y", 45.0, 0.09)
+	tw.tween_property(_anim_pivot, "rotation_degrees:y", 0.0, 0.18)
