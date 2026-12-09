@@ -49,52 +49,17 @@ func _ready() -> void:
 	_camera.current = true
 	_spring_arm.add_child(_camera)
 
-	# Detailed 3D FPP Gloved Hand + Gold Crossguard Sword Viewmodel (visible only in True FPP mode)
+	# Detailed 3D FPP Forged Medieval Longsword Viewmodel (visible only in True FPP mode)
 	_fpp_viewmodel = Node3D.new()
 	_fpp_viewmodel.visible = false
 	_camera.add_child(_fpp_viewmodel)
 
 	var sword_root := Node3D.new()
-	sword_root.position = Vector3(0.42, -0.34, -0.62)
-	sword_root.rotation_degrees = Vector3(-24.0, 14.0, -10.0)
+	sword_root.position = Vector3(0.40, -0.58, -0.64)
+	sword_root.rotation_degrees = Vector3(-18.0, -24.0, -14.0)
 	_fpp_viewmodel.add_child(sword_root)
-
-	var grip_m := StandardMaterial3D.new()
-	grip_m.albedo_color = Color(0.22, 0.14, 0.09)
-	grip_m.roughness = 0.75
-	var guard_m := StandardMaterial3D.new()
-	guard_m.albedo_color = Color(0.86, 0.68, 0.24)
-	guard_m.metallic = 0.85
-	guard_m.roughness = 0.25
-	var blade_m := StandardMaterial3D.new()
-	blade_m.albedo_color = Color(0.86, 0.90, 0.96)
-	blade_m.metallic = 0.92
-	blade_m.roughness = 0.14
-
-	var hand_mi := MeshInstance3D.new()
-	var hbox := BoxMesh.new()
-	hbox.size = Vector3(0.11, 0.14, 0.26)
-	hand_mi.mesh = hbox
-	hand_mi.position = Vector3(0.0, -0.10, 0.08)
-	hand_mi.material_override = grip_m
-	sword_root.add_child(hand_mi)
-
-	var guard_mi := MeshInstance3D.new()
-	var gbox := BoxMesh.new()
-	gbox.size = Vector3(0.24, 0.032, 0.05)
-	guard_mi.mesh = gbox
-	guard_mi.position = Vector3(0.0, 0.03, 0.0)
-	guard_mi.material_override = guard_m
-	sword_root.add_child(guard_mi)
-
-	var blade_mi := MeshInstance3D.new()
-	var bmesh := BoxMesh.new()
-	bmesh.size = Vector3(0.048, 0.86, 0.018)
-	blade_mi.mesh = bmesh
-	blade_mi.position = Vector3(0.0, 0.47, 0.0)
-	blade_mi.material_override = blade_m
-	sword_root.add_child(blade_mi)
-	_fpp_sword = blade_mi
+	ModelLibrary.spawn_normalized("sword_longsword", 1.15, sword_root, Vector3.ZERO, 0.0)
+	_fpp_sword = null
 
 	position = Vector3(0.0, WorldHeight.height_at(0.0, -26.0), -26.0)
 	_yaw = PI

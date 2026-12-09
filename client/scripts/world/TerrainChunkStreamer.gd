@@ -1,25 +1,27 @@
 class_name TerrainChunkStreamer
 extends Node3D
 
-## Streams 14 x 14 (250m x 250m) seamless PBR terrain chunks across the 3.5km x 3.5km world.
-## Maintains a 3x3 active detail grid (750m x 750m) around the player camera with
-## procedural organic terrain grain and calibrated sunlit anime-fantasy lighting.
+## Streams 14 x 14 (250m x 250m) seamless multi-texture PBR terrain chunks across 3.5km x 3.5km
+## using real Poly Haven CC0 Cobblestone, Grass & Sand Diffuse+Normal maps,
+## animated Fresnel shimmering water (water_animated.gdshader), and wind-swaying grass blades!
 
 @export var active_radius_chunks: int = 1
-@export var chunk_subdivisions: int = 20
+@export var chunk_subdivisions: int = 24
 
 var _loaded_chunks: Dictionary = {} # Vector2i -> MeshInstance3D
 var _water_plane: MeshInstance3D
+var _grass_multimesh: MultiMeshInstance3D
 var _sun_light: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _sky_mat: ProceduralSkyMaterial
-var _terrain_mat: StandardMaterial3D
+var _terrain_mat: ShaderMaterial
 var _last_center_chunk: Vector2i = Vector2i(9999, 9999)
 
 func _ready() -> void:
 	_setup_sky_and_lighting()
-	_setup_terrain_material()
-	_setup_emerald_river_water()
+	_setup_pbr_splat_material()
+	_setup_animated_river_water()
+	_setup_animated_grass_meadows()
 	update_around(Vector3.ZERO)
 
 func _setup_sky_and_lighting() -> void:
@@ -27,92 +29,128 @@ func _setup_sky_and_lighting() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	_sky_mat = ProceduralSkyMaterial.new()
-	_sky_mat.sky_top_color = Color(0.18, 0.42, 0.78)
-	_sky_mat.sky_horizon_color = Color(0.62, 0.78, 0.92)
+	_sky_mat.sky_top_color = Color(0.16, 0.40, 0.78)
+	_sky_mat.sky_horizon_color = Color(0.68, 0.82, 0.94)
 	_sky_mat.ground_bottom_color = Color(0.14, 0.22, 0.12)
-	_sky_mat.ground_horizon_color = Color(0.38, 0.48, 0.36)
+	_sky_mat.ground_horizon_color = Color(0.42, 0.54, 0.42)
 	sky.sky_material = _sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	# Balanced ambient color prevents Compatibility/Forward+ blown-out white ground!
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.52, 0.60, 0.72)
-	env.ambient_light_energy = 0.32
+	env.ambient_light_color = Color(0.58, 0.66, 0.78)
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.80
+	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.68, 0.78, 0.88)
-	env.fog_density = 0.00055
+	env.fog_light_color = Color(0.72, 0.82, 0.92)
+	env.fog_density = 0.00048
 	_world_env.environment = env
 	add_child(_world_env)
 
 	_sun_light = DirectionalLight3D.new()
 	_sun_light.shadow_enabled = true
-	_sun_light.light_energy = 0.90
-	_sun_light.light_color = Color(1.0, 0.94, 0.84)
-	_sun_light.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
+	_sun_light.light_energy = 1.05
+	_sun_light.light_color = Color(1.0, 0.95, 0.84)
+	_sun_light.rotation_degrees = Vector3(-44.0, 36.0, 0.0)
 	add_child(_sun_light)
 
-func _setup_terrain_material() -> void:
-	# Procedural organic tileable surface grain so cobblestone, grass & soil have real PBR texture!
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.045
-	noise.fractal_octaves = 4
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	tex.noise = noise
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.76, 0.76, 0.76))
-	grad.set_color(1, Color(1.0, 1.0, 1.0))
-	tex.color_ramp = grad
+func _setup_pbr_splat_material() -> void:
+	_terrain_mat = ShaderMaterial.new()
+	_terrain_mat.shader = load("res://assets/shaders/terrain_pbr_splat.gdshader")
+	_terrain_mat.set_shader_parameter("tex_cobble", load("res://assets/textures/cobblestone_diff.jpg"))
+	_terrain_mat.set_shader_parameter("nor_cobble", load("res://assets/textures/cobblestone_nor.jpg"))
+	_terrain_mat.set_shader_parameter("tex_grass", load("res://assets/textures/grass_diff.jpg"))
+	_terrain_mat.set_shader_parameter("nor_grass", load("res://assets/textures/grass_nor.jpg"))
+	_terrain_mat.set_shader_parameter("tex_sand", load("res://assets/textures/sand_diff.jpg"))
+	_terrain_mat.set_shader_parameter("nor_sand", load("res://assets/textures/sand_nor.jpg"))
+	_terrain_mat.set_shader_parameter("uv_scale", 0.18)
 
-	_terrain_mat = StandardMaterial3D.new()
-	_terrain_mat.vertex_color_use_as_albedo = true
-	_terrain_mat.albedo_texture = tex
-	_terrain_mat.uv1_triplanar = true
-	_terrain_mat.uv1_scale = Vector3(0.14, 0.14, 0.14)
-	_terrain_mat.roughness = 0.94
-	_terrain_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-
-func _setup_emerald_river_water() -> void:
+func _setup_animated_river_water() -> void:
 	_water_plane = MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WorldHeight.WORLD_SIZE_METERS, WorldHeight.WORLD_SIZE_METERS)
+	plane.subdivide_width = 72
+	plane.subdivide_depth = 72
 	_water_plane.mesh = plane
 	_water_plane.position = Vector3(0.0, WorldHeight.WATER_LEVEL_METERS, 0.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.07, 0.34, 0.44, 0.88)
-	mat.roughness = 0.12
-	mat.metallic = 0.20
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_water_plane.material_override = mat
+	var wmat := ShaderMaterial.new()
+	wmat.shader = load("res://assets/shaders/water_animated.gdshader")
+	_water_plane.material_override = wmat
 	add_child(_water_plane)
+
+func _setup_animated_grass_meadows() -> void:
+	# Tapered crossed grass tuft mesh animated by wind_sway shader across village greens & riverbanks
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ang_deg in [0.0, 60.0, 120.0]:
+		var a: float = deg_to_rad(ang_deg)
+		var dx: float = cos(a) * 0.22
+		var dz: float = sin(a) * 0.22
+		st.add_vertex(Vector3(-dx, 0.0, -dz))
+		st.add_vertex(Vector3(dx, 0.0, dz))
+		st.add_vertex(Vector3(0.0, 0.72, 0.0))
+	st.generate_normals()
+	var tuft_mesh := st.commit()
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = tuft_mesh
+
+	var xforms: Array[Transform3D] = []
+	# Scenic meadow tufts around Desa Pemula outer lawns & Emerald River shoreline
+	for i in range(1800):
+		var t: float = float(i) * 2.39996323
+		var x: float
+		var z: float
+		if i < 700:
+			var r: float = 88.0 + fmod(float(i) * 19.7, 360.0)
+			x = cos(t) * r
+			z = sin(t) * r
+			if absf(x) < 20.0 or absf(z) < 20.0:
+				continue
+		else:
+			# Lush Emerald River & Misty Lake grassy shoreline
+			x = -890.0 + fmod(float(i) * 31.3, 340.0) - 160.0
+			z = -380.0 + fmod(float(i) * 47.1, 680.0)
+		var y: float = WorldHeight.height_at(x, z)
+		if y < WorldHeight.WATER_LEVEL_METERS + 0.35:
+			continue
+		var s: float = 0.75 + fmod(float(i) * 0.37, 0.75)
+		xforms.append(Transform3D(Basis().rotated(Vector3.UP, t).scaled(Vector3(s, s, s)), Vector3(x, y, z)))
+
+	mm.instance_count = xforms.size()
+	for idx in range(xforms.size()):
+		mm.set_instance_transform(idx, xforms[idx])
+
+	_grass_multimesh = MultiMeshInstance3D.new()
+	_grass_multimesh.multimesh = mm
+	var gmat := ShaderMaterial.new()
+	gmat.shader = load("res://assets/shaders/grass_wind.gdshader")
+	_grass_multimesh.material_override = gmat
+	add_child(_grass_multimesh)
 
 func update_world_clock(hour_of_day: float, weather: String) -> void:
 	if _sun_light == null or _world_env == null:
 		return
 	var sun_t: float = clampf((hour_of_day - 5.5) / 14.0, 0.0, 1.0)
-	var pitch: float = lerpf(-22.0, -158.0, sun_t)
-	_sun_light.rotation_degrees = Vector3(pitch, 34.0, 0.0)
+	var pitch: float = lerpf(-24.0, -156.0, sun_t)
+	_sun_light.rotation_degrees = Vector3(pitch, 36.0, 0.0)
 	var is_night: bool = hour_of_day < 5.5 or hour_of_day >= 19.5
-	_sun_light.light_energy = 0.22 if is_night else 0.92
-	_sun_light.light_color = Color(0.58, 0.70, 0.95) if is_night else Color(1.0, 0.94, 0.84)
+	_sun_light.light_energy = 0.26 if is_night else 1.05
+	_sun_light.light_color = Color(0.58, 0.72, 0.96) if is_night else Color(1.0, 0.95, 0.84)
 
 	var env: Environment = _world_env.environment
 	match weather:
 		"HEAVY_STORM":
-			env.fog_density = 0.0024
-			_sun_light.light_energy *= 0.55
+			env.fog_density = 0.0022
+			_sun_light.light_energy *= 0.58
 		"LIGHT_RAIN":
-			env.fog_density = 0.0014
-			_sun_light.light_energy *= 0.78
+			env.fog_density = 0.0012
+			_sun_light.light_energy *= 0.80
 		"MORNING_MIST":
-			env.fog_density = 0.0028
+			env.fog_density = 0.0024
 		_:
-			env.fog_density = 0.00055
+			env.fog_density = 0.00048
 
 func update_around(world_pos: Vector3) -> void:
 	var cx: int = int(floor((world_pos.x + WorldHeight.WORLD_HALF_SIZE) / WorldHeight.CHUNK_SIZE_METERS))
@@ -172,24 +210,25 @@ func _build_chunk_mesh(key: Vector2i) -> MeshInstance3D:
 
 func _emit_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	for p in [a, b, c]:
-		st.set_color(_biome_vertex_color(p.x, p.y, p.z))
+		st.set_color(_biome_splat_weights(p.x, p.y, p.z))
 		st.add_vertex(p)
 
-func _biome_vertex_color(x: float, y: float, z: float) -> Color:
-	if y < WorldHeight.WATER_LEVEL_METERS + 0.55:
-		return Color(0.48, 0.42, 0.30) # Rich wet riverbank earth/pebble
+func _biome_splat_weights(x: float, y: float, z: float) -> Color:
+	# Encodes PBR texture splat weights: R=Cobblestone, G=Meadow Grass, B=Sand/Earth, A=Brightness
+	if y < WorldHeight.WATER_LEVEL_METERS + 0.85:
+		return Color(0.0, 0.15, 0.85, 0.90) # Sandy riverbank & lakebed
 	var b: String = WorldHeight.biome_at(x, z)
 	match b:
 		"DESA_PEMULA":
-			# Warm medieval cobblestone plaza & cardinal avenues
-			if absf(x) < 16.0 or absf(z) < 16.0 or Vector2(x, z).length() < 82.0:
-				return Color(0.38, 0.36, 0.32)
-			return Color(0.20, 0.34, 0.15)
+			# Paved medieval cobblestone plaza & cardinal roads; lush green village lawns elsewhere
+			if absf(x) < 16.0 or absf(z) < 16.0 or Vector2(x, z).length() < 76.0:
+				return Color(0.95, 0.05, 0.0, 0.96)
+			return Color(0.08, 0.92, 0.0, 0.94)
 		"OUTER_FARMLANDS":
-			return Color(0.46, 0.42, 0.18) # Golden wheat fields & soil
+			return Color(0.0, 0.42, 0.58, 0.96) # Golden farm earth + meadow blend
 		"DEEP_ANCIENT_FOREST":
-			return Color(0.11, 0.21, 0.11) # Mossy twilight forest floor
+			return Color(0.0, 0.92, 0.08, 0.55) # Deep mossy twilight shade
 		"FOOTHILL_RUINS_QUARRY":
-			return Color(0.34, 0.33, 0.31) # Weathered quarry granite
+			return Color(0.55, 0.15, 0.30, 0.82) # Rocky quarry stone
 		_:
-			return Color(0.18, 0.35, 0.15) # Grounded anime-fantasy meadow grass
+			return Color(0.0, 0.94, 0.06, 0.92) # Lush sunlit emerald meadow

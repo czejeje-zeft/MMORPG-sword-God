@@ -72,9 +72,19 @@ func _run_tour() -> void:
 	_main._streamer.update_around(_main._player.global_position)
 	await _save_shot("v2_02_town_plaza_tpp.png")
 
-	# 3. Golden Hearth Restaurant Terrace — Request-to-Talk Toast Popup + Table Seating + Live Voice Badge!
-	_main._player.global_position = Vector3(-175.0, WorldHeight.height_at(-175.0, -74.0), -74.0)
+	# 3. Golden Hearth Restaurant Terrace — Real 3D Half-Timbered Tavern, 3D Tavern Table/Chairs, Asuna + Request-to-Talk Toast!
+	_main._player.global_position = Vector3(-180.0, WorldHeight.height_at(-180.0, -84.0), -84.0)
 	_main._streamer.update_around(_main._player.global_position)
+	# Spawn companion Asuna across the table so you see the real social dining encounter!
+	var asuna := CharacterAvatar.new()
+	_main.add_child(asuna)
+	asuna.set_model("hero_girl", 1.68)
+	asuna.set_character_identity("asuna_demo", "Asuna", "LAWFUL")
+	if _main._village.restaurant_tables.has("REST_TABLE_02"):
+		var t2_chairs: Array = _main._village.restaurant_tables["REST_TABLE_02"]
+		asuna.global_position = t2_chairs[0]
+		asuna.rotation.y = PI * 0.5
+		asuna.set_seated(true)
 	_main._hud.show_talk_request({
 		"session_id": "TALK_DEMO_01",
 		"from_name": "Asuna",
@@ -83,35 +93,44 @@ func _run_tour() -> void:
 	_main._on_voice_state_changed({
 		"channel_id": "TALK_DEMO_01",
 		"mode": "SOCIAL",
-		"seat_id": "REST_TABLE_04_CHAIR_2",
+		"seat_id": "REST_TABLE_02_CHAIR_2",
 	})
-	_main._player._yaw = -0.75
-	_main._player._pitch = -0.22
-	_main._player._cam_pivot.rotation = Vector3(-0.22, -0.75, 0.0)
+	_main._player.avatar().rotation.y = -PI * 0.5
+	_main._player._yaw = 0.55
+	_main._player._pitch = -0.18
+	_main._player._cam_pivot.rotation = Vector3(-0.18, 0.55, 0.0)
 	await _save_shot("v2_03_restaurant_talk.png")
+	asuna.queue_free()
 
-	# 4. Knight Training Center Dojo — True FPP View (V) + Detailed Sword Viewmodel + Automatic Combat Hot-Mic!
+	# 4. Knight Training Center Dojo — True FPP View (V) + Forged 3D Longsword + Automatic Combat Hot-Mic!
 	_main._player.stand_up()
 	_main._hud._talk_toast.visible = false
 	_main._player.global_position = Vector3(186.0, WorldHeight.height_at(186.0, 162.0), 162.0)
-	_main._player._yaw = PI - 0.15
-	_main._player._pitch = -0.06
-	_main._player._cam_pivot.rotation = Vector3(-0.06, PI - 0.15, 0.0)
+	_main._player._yaw = PI - 0.12
+	_main._player._pitch = -0.05
+	_main._player._cam_pivot.rotation = Vector3(-0.05, PI - 0.12, 0.0)
 	_main._player.set_fpp(true)
 	_main._hud.update_voice_badge({"mode": "COMBAT_HOT_MIC"})
 	_main._streamer.update_around(_main._player.global_position)
 	await _save_shot("v2_04_fpp_combat_dojo.png")
 
-	# 5. Concentric Wilderness — Overlooking Misty Lake, Emerald River & Pine Forest (360° TPP)
+	# 5. Concentric Wilderness — Standing on Elevated Grassy Bluff overlooking Shimmering Misty Lake, 3D Trees & Gray Forest Wolf!
 	_main._player.set_fpp(false)
 	_main._hud.update_voice_badge({"mode": "PARTY"})
-	_main._player.global_position = Vector3(-810.0, WorldHeight.height_at(-810.0, -120.0), -120.0)
-	_main._player._yaw = 1.55
-	_main._player._pitch = -0.22
-	_main._player._cam_pivot.rotation = Vector3(-0.22, 1.55, 0.0)
-	_main._player.avatar().rotation.y = 1.55
+	var wolf_demo := CharacterAvatar.new()
+	_main.add_child(wolf_demo)
+	wolf_demo.convert_to_monster_silhouette("gray_wolf")
+	wolf_demo.set_character_identity("wolf_demo", "Gray Forest Wolf", "MONSTER")
+	wolf_demo.global_position = Vector3(-754.0, WorldHeight.height_at(-754.0, -104.0), -104.0)
+	wolf_demo.rotation.y = 1.0
+	_main._player.global_position = Vector3(-738.0, WorldHeight.height_at(-738.0, -112.0), -112.0)
+	_main._player._yaw = PI * 0.5
+	_main._player._pitch = -0.18
+	_main._player._cam_pivot.rotation = Vector3(-0.18, PI * 0.5, 0.0)
+	_main._player.avatar().rotation.y = PI * 0.5
 	_main._streamer.update_around(_main._player.global_position)
 	await _save_shot("v2_05_wilderness_river.png")
+	wolf_demo.queue_free()
 
 	print("VERIFY_SUMMARY: welcome_ok=%s snapshots=%d max_nearby_entities=%d fpp_toggled=true seated_tested=true" % [
 		str(_welcome_ok), _snapshots_seen, _max_nearby_entities
