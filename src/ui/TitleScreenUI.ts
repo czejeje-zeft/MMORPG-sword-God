@@ -12,11 +12,11 @@ export class TitleScreenUI {
     this.el.className = 'title-overlay interactive';
     this.el.innerHTML = `
       <div class="title-card sao-panel">
-        <div class="title-eyebrow">AINCRAD FLOOR 1 — OPEN WORLD ACTION MMORPG</div>
+        <div class="title-eyebrow">AINCRAD FLOOR 1 — 3D OPEN WORLD MMORPG</div>
         <h1 class="title-heading">SWORD GOD ONLINE</h1>
         <p class="title-sub">
-          Chronicles of Aethelgard. Customize 12+ hero archetypes, battle 24 monster species,
-          collect ancient artifacts &amp; weapons, explore towns, houses, forests, lakes, and conquer the Citadel.
+          Chronicles of Aethelgard. Break the 3 Floor Seals across meadows, forests, lakes, and ancient ruins,
+          customize 12+ hero archetypes in TPP or FPP, and conquer the Grand Labyrinth Citadel.
         </p>
         <div class="title-actions">
           ${
@@ -27,15 +27,6 @@ export class TitleScreenUI {
           <button class="sao-btn ${callbacks.hasSave ? '' : 'primary'} title-btn" id="btn-new-game">
             Link Start (New Character)
           </button>
-        </div>
-        <div class="title-controls-note">
-          <span><b>Move:</b> WASD</span>
-          <span><b>Attack:</b> Click / J</span>
-          <span><b>Skills:</b> 1–4</span>
-          <span><b>Parry:</b> R-Click / K</span>
-          <span><b>Dodge:</b> Shift</span>
-          <span><b>Switch Ally:</b> R</span>
-          <span><b>Interact:</b> F</span>
         </div>
       </div>
     `;

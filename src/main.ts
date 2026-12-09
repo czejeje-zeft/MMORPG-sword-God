@@ -6,6 +6,7 @@ import { createMaterialBank } from './world/ProceduralTextures';
 import { buildWorldEnvironment } from './world/WorldBuilder';
 import { WorldInteractable, buildWorldArchitecture } from './world/Buildings';
 import { buildFoliageInstancer } from './world/FoliageInstancer';
+import { WorldObjectivesManager } from './world/WorldObjectives';
 import {
   AvatarConfig,
   CHARACTER_PRESETS,
@@ -26,7 +27,7 @@ import { AvatarStudioUI } from './ui/AvatarStudioUI';
 import { HudManager } from './ui/HudManager';
 import { PanelTab, PanelsUI } from './ui/PanelsUI';
 
-const SAVE_KEY = 'sword_god_save_v3';
+const SAVE_KEY = 'sword_god_save_v4';
 
 const viewport = document.getElementById('viewport')!;
 const uiLayer = document.getElementById('ui-layer')!;
@@ -38,6 +39,7 @@ const materials = createMaterialBank();
 const worldEnv = buildWorldEnvironment(engine, materials);
 const architecture = buildWorldArchitecture(engine.scene, collisions, materials);
 const foliage = buildFoliageInstancer(engine.scene, collisions, materials);
+const worldObjectives = new WorldObjectivesManager(engine.scene);
 
 const lootManager = new LootAndVfxManager(engine.scene);
 const monsterManager = new MonsterManager(engine.scene);
@@ -55,7 +57,7 @@ let currentAvatar: AvatarConfig = { ...CHARACTER_PRESETS[0].avatar };
 let currentPreset: CharacterPreset = CHARACTER_PRESETS[0];
 let nearestInteractable: WorldInteractable | null = null;
 let activeStudio: AvatarStudioUI | null = null;
-let aiChatTimer = 14;
+let aiChatTimer = 22;
 
 function pushLog(text: string, color = '#e2e8f0'): void {
   hud?.pushLog(text, color);
@@ -72,7 +74,7 @@ function showVictoryBanner(bossName: string): void {
       Floor 1 Boss <b>${bossName}</b> Defeated — Last Attack Bonus Awarded!
     </div>
     <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">
-      Continue exploring Aethelgard, collecting Relics, and mastering Dual Blades!
+      Floor 1 Liberated! Continue exploring Aethelgard, collecting Relics, and mastering Dual Blades!
     </div>
   `;
   uiLayer.appendChild(banner);
@@ -87,6 +89,7 @@ function saveProgress(): void {
       avatar: currentAvatar,
       inventory: inventory.serialize(),
       quests: questSystem.serialize(),
+      objectives: worldObjectives.serialize(),
     })
   );
 }
@@ -106,14 +109,14 @@ function refreshPartyPanel(): void {
   const party = aiManager.getPartyMembers();
   const candidates = aiManager.actors.slice(0, 4);
   hud.partyEl.innerHTML = `
-    <div style="font-weight:700;color:#7dd3fc;margin-bottom:5px;">
-      Party (${party.length}/2) · [R] Switch!
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">
+      Active Party (${party.length}/2) · Triggers with Skill [3]
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;">
       ${candidates
         .map(
           (c) => `
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
             <span>${c.inParty ? '★ ' : ''}${c.preset.name} <small style="color:#94a3b8">Lv.${c.level}</small></span>
             <button class="sao-btn" style="padding:2px 7px;font-size:11px;" data-ai-id="${c.id}">
               ${c.inParty ? 'Leave' : 'Recruit'}
@@ -155,15 +158,16 @@ function useConsumableById(id: string): void {
   inventory.consumables[id]--;
   if (def.isTeleport) {
     player.teleport(0, 12);
+    combat.lockedTarget = null;
+    combat.lastDamagedTarget = null;
     audio.playLoot();
-    pushLog('Teleport Crystal activated! Warped to Sword Haven Monument of Life.', '#38bdf8');
+    pushLog('Teleport Crystal: Warped to Sword Haven Monument of Life.', '#38bdf8');
   } else {
     const stats = inventory.computeStats();
     combat.hp = Math.min(stats.maxHp, combat.hp + def.healHp);
     combat.sp = Math.min(stats.maxSp, combat.sp + def.healSp);
     audio.playLoot();
     combat.spawnFloatingText(`+${def.healHp} HP`, '#34d399', player.pos.x, player.pos.y + 2.1, player.pos.z);
-    pushLog(`Used ${def.name}: +${def.healHp} HP, +${def.healSp} SP.`, '#34d399');
   }
 }
 
@@ -181,33 +185,33 @@ function useBestHealingPotion(): void {
 function triggerPartySwitch(): void {
   if (!player || !aiManager || !combat) return;
   const target = combat.lockedTarget && combat.lockedTarget.state !== 'dead' ? combat.lockedTarget : null;
-  const tx = target ? target.pos.x : player.pos.x + Math.sin(player.yaw) * 4.5;
-  const tz = target ? target.pos.z : player.pos.z + Math.cos(player.yaw) * 4.5;
+  const fwd = player.getForwardXZ();
+  const tx = target ? target.pos.x : player.pos.x + fwd.x * 4.5;
+  const tz = target ? target.pos.z : player.pos.z + fwd.z * 4.5;
   const ally = aiManager.triggerPartySwitch(tx, tz);
   if (ally) {
     combat.activateSwitchBuff();
-    audio.playSlash(true);
     if (target) {
-      const dmg = Math.round(28 + ally.level * 6);
+      const dmg = Math.round(32 + ally.level * 7);
       target.hp = Math.max(0, target.hp - dmg);
       target.state = 'staggered';
-      target.stateTimer = 1.2;
+      target.stateTimer = 1.4;
       combat.spawnFloatingText(`SWITCH ${dmg}!`, '#38bdf8', target.pos.x, target.pos.y + 2.1, target.pos.z);
     }
-    pushLog(`SWITCH! ${ally.preset.name} strikes and boosts your next Sword Skill +35%!`, '#38bdf8');
-  } else {
-    pushLog('Recruit a Party Ally first or wait for Switch cooldown.', '#fbbf24');
+    pushLog(`SWITCH! ${ally.preset.name} strikes & boosts next skill +35%!`, '#38bdf8');
   }
 }
 
 function openPanel(tab: PanelTab): void {
   if (!panels || !player) return;
+  hud?.closeDrawer();
   player.setInputEnabled(false);
   panels.open(tab);
 }
 
 function openInGameStudio(): void {
   if (activeStudio || !player || !inventory) return;
+  hud?.closeDrawer();
   player.setInputEnabled(false);
   activeStudio = new AvatarStudioUI(uiLayer, {
     mode: 'customize',
@@ -235,7 +239,8 @@ function playLinkStartAndEnterWorld(
   cfg: AvatarConfig,
   preset: CharacterPreset,
   hydrateInv?: Record<string, unknown>,
-  hydrateQuests?: Record<string, QuestProgress>
+  hydrateQuests?: Record<string, QuestProgress>,
+  hydrateObj?: ReturnType<WorldObjectivesManager['serialize']>
 ): void {
   currentAvatar = cfg;
   currentPreset = preset;
@@ -247,19 +252,41 @@ function playLinkStartAndEnterWorld(
 
   setTimeout(() => {
     warp.remove();
-    spawnInWorld(cfg, preset, hydrateInv, hydrateQuests);
+    spawnInWorld(cfg, preset, hydrateInv, hydrateQuests, hydrateObj);
   }, 1050);
+}
+
+function syncHudImmediate(): void {
+  if (!player || !combat || !inventory || !hud) return;
+  const obj = worldObjectives.getNextObjective(player.pos.x, player.pos.z);
+  hud.update(
+    0,
+    currentAvatar.displayName,
+    currentPreset.role,
+    player.pos.x,
+    player.pos.z,
+    player.lookYaw,
+    inventory,
+    combat,
+    monsterManager,
+    lootManager.drops,
+    aiManager?.actors || [],
+    obj,
+    worldObjectives.seals
+  );
 }
 
 function spawnInWorld(
   cfg: AvatarConfig,
   preset: CharacterPreset,
   hydrateInv?: Record<string, unknown>,
-  hydrateQuests?: Record<string, QuestProgress>
+  hydrateQuests?: Record<string, QuestProgress>,
+  hydrateObj?: ReturnType<WorldObjectivesManager['serialize']>
 ): void {
   inventory = new InventorySystem(preset);
   if (hydrateInv) inventory.hydrate(hydrateInv);
   if (hydrateQuests) questSystem.hydrate(hydrateQuests);
+  if (hydrateObj) worldObjectives.hydrate(hydrateObj);
 
   combat = new CombatSystem(
     engine.scene,
@@ -270,12 +297,18 @@ function spawnInWorld(
     (mob, isBoss) => {
       const newlyDone = questSystem.recordKill(mob.def.id);
       for (const q of newlyDone) {
-        pushLog(`Quest Ready to Claim: "${q.title}"! Open [L] Quests!`, '#fbbf24');
+        pushLog(`Quest Ready: "${q.title}" — Claim in Quests!`, '#fbbf24');
+      }
+      const sealMsgs = worldObjectives.recordBiomeKill(mob.def.biome, inventory!);
+      for (const sm of sealMsgs) {
+        audio.playLevelUp();
+        pushLog(sm, '#fbbf24');
       }
       if (isBoss) {
+        worldObjectives.bossDefeated = true;
         audio.playLevelUp();
         showVictoryBanner(mob.def.name);
-        pushLog(`VICTORY! Floor 1 Boss ${mob.def.name} defeated! Collect your Legendary drops!`, '#fbbf24');
+        pushLog(`VICTORY! Floor 1 Boss ${mob.def.name} defeated!`, '#fbbf24');
       } else {
         pushLog(`Defeated Lv.${mob.def.level} ${mob.def.name} (+${mob.def.xpReward} XP)`, '#34d399');
       }
@@ -286,11 +319,13 @@ function spawnInWorld(
       else if (sfx === 'skill') audio.playSlash(true);
       else if (sfx === 'parry') audio.playParry();
       else if (sfx === 'levelup') audio.playLevelUp();
-    }
+    },
+    triggerPartySwitch
   );
 
   player = new PlayerController(
     engine.scene,
+    engine.camera,
     cfg,
     inventory.getMainWeaponDef(),
     inventory.getOffhandWeaponDef(),
@@ -298,6 +333,18 @@ function spawnInWorld(
     engine.renderer.domElement
   );
   player.setInputEnabled(true);
+
+  player.onQuickAttack = () => {
+    if (!player || !combat || activeStudio || panels?.isOpen()) return;
+    combat.performLightAttack(player, monsterManager);
+  };
+  player.onGuardChange = (guarding) => {
+    if (!player || !combat || activeStudio || panels?.isOpen()) return;
+    combat.setGuarding(guarding, player);
+  };
+  player.onCameraModeChange = (mode) => {
+    hud?.syncCameraMode(mode);
+  };
 
   aiManager = new AIAdventurerManager(engine.scene, preset.id);
 
@@ -317,10 +364,9 @@ function spawnInWorld(
     onUseSkill: (i) => player && combat?.performSwordSkill(i, player, monsterManager),
     onUsePotion: useBestHealingPotion,
     onUseTeleport: () => useConsumableById('tp_crystal'),
-    onSwitchAlly: triggerPartySwitch,
-    onLockTarget: () => player && combat?.cycleLockTarget(player, monsterManager),
     onOpenPanel: openPanel,
     onOpenStudio: openInGameStudio,
+    onToggleCamMode: () => (player ? player.toggleCameraMode() : 'tpp'),
     onToggleTime: () => worldEnv.setTimeOfDay(worldEnv.timeOfDay > 0.55 ? 0.42 : 0.72),
     onCycleQuality: () => {
       const presets: QualityPreset[] = ['low', 'medium', 'high'];
@@ -364,21 +410,7 @@ function spawnInWorld(
       }
       audio.playLoot();
       pushLog(`Waystone Warp: ${label}`, '#38bdf8');
-      if (player && combat && inventory && hud) {
-        hud.update(
-          0,
-          currentAvatar.displayName,
-          currentPreset.role,
-          player.pos.x,
-          player.pos.z,
-          player.yaw,
-          inventory,
-          combat,
-          monsterManager,
-          lootManager.drops,
-          aiManager?.actors || []
-        );
-      }
+      syncHudImmediate();
     },
     onClose: () => player?.setInputEnabled(true),
     onLog: pushLog,
@@ -396,19 +428,7 @@ function spawnInWorld(
   });
 
   refreshPartyPanel();
-  hud.update(
-    0,
-    currentAvatar.displayName,
-    currentPreset.role,
-    player.pos.x,
-    player.pos.z,
-    player.yaw,
-    inventory,
-    combat,
-    monsterManager,
-    lootManager.drops,
-    aiManager.actors
-  );
+  syncHudImmediate();
   saveProgress();
 
   // Read-only telemetry for debugging & E2E validation
@@ -416,40 +436,27 @@ function spawnInWorld(
     x: player?.pos.x,
     y: player?.pos.y,
     z: player?.pos.z,
+    lookYaw: player?.lookYaw,
+    camMode: player?.camMode,
     swimming: player?.swimming,
     isDead: combat?.isDead,
     sp: combat?.sp,
     hp: combat?.hp,
+    soul: combat?.soulGauge,
     cds: combat?.skillCooldowns,
     locked: combat?.lockedTarget?.def.name || null,
+    sealsBroken: worldObjectives.getBrokenSealCount(),
+    chestsOpened: worldObjectives.chests.filter((c) => c.opened).length,
     activeStudio: Boolean(activeStudio),
     panelOpen: Boolean(panels?.isOpen()),
-    nearMobs: monsterManager.monsters
-      .filter((m) => player && m.pos.distanceTo(player.pos) < 30)
-      .map((m) => ({ name: m.def.name, dist: Math.round(m.pos.distanceTo(player!.pos)), hp: m.hp })),
   });
 
   engine.renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  engine.renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (!player || !combat || activeStudio || panels?.isOpen()) return;
-    if (e.button === 0 && !e.shiftKey) {
-      combat.performLightAttack(player, monsterManager);
-    } else if (e.button === 2) {
-      combat.setGuarding(true, player);
-    }
-  });
-  window.addEventListener('pointerup', (e) => {
-    if (e.button === 2 && player && combat) {
-      combat.setGuarding(false, player);
-    }
-  });
-
-  pushLog(`Welcome to Sword Haven, ${cfg.displayName}!`, '#38bdf8');
-  pushLog('Cross East Bridge to fight Boars & Wolves, or press [L] for Quests & [M] for Map!', '#cbd5e1');
+  pushLog(`Welcome, ${cfg.displayName}! Drag mouse to look 360° · Scroll or [V] for FPP/TPP.`, '#38bdf8');
 }
 
-// Keyboard Combat & Menu Bindings
+// Ergonomic Combat, Camera & Menu Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
   if (!player || !combat || !inventory) return;
   if (document.activeElement === hud?.chatInput) return;
@@ -461,39 +468,57 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Escape') {
     if (panels?.isOpen()) panels.close();
+    else hud?.closeDrawer();
     return;
   }
   if (activeStudio || panels?.isOpen()) return;
 
+  // Easy one-hand combat shortcuts right around WASD!
   if (e.code === 'KeyJ') combat.performLightAttack(player, monsterManager);
   else if (e.code === 'KeyK') combat.setGuarding(true, player);
-  else if (e.code === 'Digit1') combat.performSwordSkill(0, player, monsterManager);
-  else if (e.code === 'Digit2') combat.performSwordSkill(1, player, monsterManager);
-  else if (e.code === 'Digit3') combat.performSwordSkill(2, player, monsterManager);
-  else if (e.code === 'Digit4') combat.performSwordSkill(3, player, monsterManager);
+  else if (e.code === 'KeyQ') combat.performSwordSkill(0, player, monsterManager);
+  else if (e.code === 'KeyE') combat.performSwordSkill(1, player, monsterManager);
+  else if (e.code === 'KeyR') combat.performSwordSkill(2, player, monsterManager);
+  else if (e.code === 'Digit1') combat.performSwordSkill(3, player, monsterManager);
+  else if (e.code === 'Digit2') combat.performSwordSkill(4, player, monsterManager);
+  else if (e.code === 'Digit3') combat.performSwordSkill(5, player, monsterManager);
+  else if (e.code === 'KeyX' || e.code === 'Digit4') combat.performSwordSkill(6, player, monsterManager);
   else if (e.code === 'Digit5') useBestHealingPotion();
   else if (e.code === 'Digit6') useConsumableById('tp_crystal');
-  else if (e.code === 'Tab' || e.code === 'KeyT') {
+  else if (e.code === 'KeyV' || e.code === 'F5') {
+    e.preventDefault();
+    const m = player.toggleCameraMode();
+    hud?.syncCameraMode(m);
+  } else if (e.code === 'Tab' || e.code === 'KeyT') {
     e.preventDefault();
     combat.cycleLockTarget(player, monsterManager);
-  } else if (e.code === 'KeyR') triggerPartySwitch();
-  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-    if (combat.stamina >= 18 && player.triggerDodge(true)) {
-      combat.stamina -= 18;
+  } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+    if (combat.stamina >= 16 && player.triggerDodge(true)) {
+      combat.stamina -= 16;
     }
   } else if (e.code === 'KeyI') openPanel('inventory');
   else if (e.code === 'KeyM') openPanel('map');
   else if (e.code === 'KeyL') openPanel('quests');
   else if (e.code === 'KeyC') openInGameStudio();
-  else if (e.code === 'KeyV') player.togglePointerLock();
   else if (e.code === 'KeyF') {
-    const picked = lootManager.pickupNearest(player.pos.x, player.pos.z, inventory);
+    // 1. Open Hidden World Treasure Chest!
+    const chestMsg = worldObjectives.tryOpenNearestChest(player.pos.x, player.pos.z, inventory);
+    if (chestMsg) {
+      audio.playLevelUp();
+      lootManager.spawnPolygonShatter(player.pos.x, player.pos.y, player.pos.z, '#fbbf24', 18);
+      pushLog(chestMsg, '#fbbf24');
+      saveProgress();
+      return;
+    }
+    // 2. Pickup ground loot if just out of magnet range
+    const picked = lootManager.pickupNearest(player.pos.x, player.pos.z, inventory, 4.2);
     if (picked) {
       audio.playLoot();
       pushLog(`Looted: ${picked.label}!`, RARITY_COLORS[picked.rarity]);
       saveProgress();
       return;
     }
+    // 3. Interact with World Building / NPC
     if (nearestInteractable) {
       if (nearestInteractable.action === 'wardrobe_mirror') openInGameStudio();
       else if (nearestInteractable.action === 'blacksmith') openPanel('forge');
@@ -505,7 +530,7 @@ window.addEventListener('keydown', (e) => {
         combat.fullRestore();
         audio.playLoot();
         saveProgress();
-        pushLog(`${nearestInteractable.label} — Full HP/SP restored & Progress Saved!`, '#34d399');
+        pushLog(`${nearestInteractable.label} — Full HP/SP Restored & Saved!`, '#34d399');
       }
     }
   }
@@ -522,6 +547,7 @@ let savedPayload: {
   avatar?: AvatarConfig;
   inventory?: Record<string, unknown>;
   quests?: Record<string, QuestProgress>;
+  objectives?: ReturnType<WorldObjectivesManager['serialize']>;
 } | null = null;
 const rawSave = localStorage.getItem(SAVE_KEY);
 if (rawSave) {
@@ -538,7 +564,7 @@ const titleUI = new TitleScreenUI(uiLayer, {
     titleUI.destroy();
     const cfg = savedPayload!.avatar!;
     const preset = PRESETS_BY_ID[cfg.presetId] || CHARACTER_PRESETS[0];
-    playLinkStartAndEnterWorld(cfg, preset, savedPayload!.inventory, savedPayload!.quests);
+    playLinkStartAndEnterWorld(cfg, preset, savedPayload!.inventory, savedPayload!.quests, savedPayload!.objectives);
   },
   onNewGame: () => {
     titleUI.destroy();
@@ -565,15 +591,15 @@ function tick(now: number): void {
 
   if (player && combat && inventory && hud) {
     const stats = inventory.computeStats();
-    player.update(dt, engine.camera, collisions, stats.moveSpeed, stats.swimSpeed, combat.isDead);
+    const moveMult = stats.moveSpeed * combat.getOverdriveSpeedBonus();
+    player.update(dt, engine.camera, collisions, moveMult, stats.swimSpeed, combat.isDead);
     aiManager?.update(dt, player.pos, player.yaw, collisions);
 
-    // Occasional lively AI MMO chatter
     aiChatTimer -= dt;
     if (aiChatTimer <= 0 && aiManager && aiManager.actors.length > 0) {
-      aiChatTimer = 18;
+      aiChatTimer = 26;
       const speaker = aiManager.actors[Math.floor(Math.random() * aiManager.actors.length)];
-      pushLog(`[World] ${speaker.preset.name}: ${speaker.chatLine}`, '#94a3b8');
+      pushLog(`${speaker.preset.name}: ${speaker.chatLine}`, '#94a3b8');
     }
 
     mpClient?.update(
@@ -598,17 +624,17 @@ function tick(now: number): void {
       }
     );
 
-    combat.update(dt, player, engine.camera);
+    combat.update(dt, player, engine.camera, monsterManager);
     lootManager.update(dt, player.pos, inventory, (autoItem) => {
       audio.playLoot();
-      pushLog(`+${autoItem.label}`, '#fbbf24');
+      pushLog(`+${autoItem.label}`, RARITY_COLORS[autoItem.rarity]);
+      saveProgress();
     });
 
     worldEnv.update(dt, player.pos.x, player.pos.y, player.pos.z);
+    worldObjectives.update(dt, elapsed);
 
-    const nearbyLoot = lootManager.drops.find(
-      (d) => Math.hypot(d.x - player!.pos.x, d.z - player!.pos.z) < 3.0
-    );
+    const nearbyChest = worldObjectives.getNearestClosedChest(player.pos.x, player.pos.z);
     let bestInter: WorldInteractable | null = null;
     let bestD = Infinity;
     for (const inter of architecture.interactables) {
@@ -620,9 +646,9 @@ function tick(now: number): void {
     }
     nearestInteractable = bestInter;
 
-    if (nearbyLoot) {
+    if (nearbyChest) {
       hud.promptEl.style.display = 'block';
-      hud.promptEl.textContent = `[F] Pick Up: ${nearbyLoot.label}`;
+      hud.promptEl.textContent = `[F] Open ${nearbyChest.label}`;
     } else if (bestInter) {
       hud.promptEl.style.display = 'block';
       hud.promptEl.textContent = `[F] ${bestInter.label}`;
@@ -630,28 +656,32 @@ function tick(now: number): void {
       hud.promptEl.style.display = 'none';
     }
 
+    const obj = worldObjectives.getNextObjective(player.pos.x, player.pos.z);
     hud.update(
       dt,
       currentAvatar.displayName,
       currentPreset.role,
       player.pos.x,
       player.pos.z,
-      player.yaw,
+      player.lookYaw,
       inventory,
       combat,
       monsterManager,
       lootManager.drops,
-      aiManager?.actors || []
+      aiManager?.actors || [],
+      obj,
+      worldObjectives.seals
     );
 
     const st = engine.getStats();
-    const mpNote = mpClient?.isConnected() ? ` | MP:${mpClient.getRemoteCount() + 1}` : '';
-    hud.perfEl.textContent = `${st.fps} FPS | ${st.drawCalls} Draws${mpNote}`;
+    const mpNote = mpClient?.isConnected() ? ` · MP:${mpClient.getRemoteCount() + 1}` : '';
+    hud.perfEl.textContent = `${st.fps} FPS${mpNote}`;
   } else {
     titleYaw += dt * 0.16;
     engine.camera.position.set(Math.sin(titleYaw) * 30, 14, Math.cos(titleYaw) * 30);
     engine.camera.lookAt(0, 6.5, 0);
     worldEnv.update(dt, 0, 5, 0);
+    worldObjectives.update(dt, elapsed);
   }
 
   architecture.update(dt, elapsed);

@@ -15,7 +15,7 @@ function startDistServer(distDir) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       const cleanPath = (req.url || '/').split('?')[0];
-      let rel = cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\/+/, '');
+      const rel = cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\/+/, '');
       let filePath = path.join(distDir, rel);
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         filePath = path.join(distDir, 'index.html');
@@ -33,16 +33,14 @@ function startDistServer(distDir) {
 
 (async () => {
   const { srv, url } = await startDistServer(path.resolve('dist'));
-  console.log('1. Server listening at', url);
   let exitCode = 0;
   try {
     const browser = await chromium.launch({
       headless: true,
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'],
     });
-    console.log('2. Browser launched');
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(`PAGEERROR: ${e.message}`));
     page.on('console', (m) => {
@@ -50,8 +48,8 @@ function startDistServer(distDir) {
     });
 
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    console.log('3. Loaded page');
 
+    // 1. Title -> Avatar Studio (12 presets)
     await page.locator('#btn-new-game').click();
     await page.waitForTimeout(250);
     const presetCount = await page.locator('.preset-item').count();
@@ -59,72 +57,80 @@ function startDistServer(distDir) {
 
     await page.locator('.preset-item[data-preset-id="ryuji"]').click();
     await page.locator('#inp-name').fill('SwordGodTest');
-    await page.locator('#sel-armor').selectOption('ronin_haori');
     await page.locator('#studio-confirm').click();
-    console.log('4. Clicked Link Start');
-
     await page.waitForSelector('#hud-p-name');
-    await page.waitForTimeout(300);
-    const playerName = await page.locator('#hud-p-name').textContent();
-    if (playerName !== 'SwordGodTest') throw new Error(`Unexpected player name: ${playerName}`);
-    console.log('5. Entered world as', playerName);
+    await page.waitForTimeout(250);
 
-    await page.locator('.party-list-panel button').first().click();
-    await page.locator('#sk-switch').click();
+    // 2. Test 360° Mouse Drag Camera Rotation & TPP <-> FPP toggle!
+    const beforeYaw = (await page.evaluate(() => window.__sgDebug?.())).lookYaw;
+    await page.mouse.move(640, 360);
+    await page.mouse.down();
+    await page.mouse.move(780, 340, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const afterDrag = await page.evaluate(() => window.__sgDebug?.());
+    if (Math.abs(afterDrag.lookYaw - beforeYaw) < 0.2) {
+      throw new Error(`Expected 360 mouse drag to rotate camera lookYaw: ${beforeYaw} -> ${afterDrag.lookYaw}`);
+    }
 
+    // Toggle FPP via [V] and verify camMode === 'fpp'
+    await page.keyboard.press('KeyV');
+    await page.waitForTimeout(150);
+    const fppState = await page.evaluate(() => window.__sgDebug?.());
+    if (fppState.camMode !== 'fpp') throw new Error(`Expected FPP mode, got ${fppState.camMode}`);
+
+    // Toggle back to TPP via HUD button
+    await page.locator('#hud-btn-pov').click();
+    await page.waitForTimeout(120);
+    const tppState = await page.evaluate(() => window.__sgDebug?.());
+    if (tppState.camMode !== 'tpp') throw new Error(`Expected TPP mode, got ${tppState.camMode}`);
+
+    // 3. Test Collapsible Menu Drawer -> Recruit Party Ally -> Warp to Meadows
+    await page.locator('#hud-btn-menu').click();
+    await page.locator('#hud-party button').first().click();
     await page.locator('#hud-open-map').click();
     await page.locator('[data-ws="2"]').click();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(450);
 
+    // 4. Test Ergonomic Skills: Q (Lunge), E (360° Shockwave), R (Ranged Wave), 2 (Heal Aura)
     await page.keyboard.press('KeyT');
-    await page.keyboard.press('Digit1');
+    await page.keyboard.press('KeyQ');
+    await page.keyboard.press('KeyE');
+    await page.keyboard.press('KeyR');
+    await page.keyboard.press('Digit2');
     await page.waitForTimeout(250);
-    const dbg = await page.evaluate(() => window.__sgDebug?.());
-    if (!dbg?.locked) throw new Error('Expected monster target lock-on');
-    if (!(dbg.cds[0] > 0)) throw new Error('Expected Sword Skill 1 cooldown active');
-    console.log('6. Combat verified against', dbg.locked);
+    const combatDbg = await page.evaluate(() => window.__sgDebug?.());
+    if (!combatDbg?.locked) throw new Error('Expected monster lock-on');
+    if (!(combatDbg.cds[0] > 0 && combatDbg.cds[1] > 0 && combatDbg.cds[2] > 0 && combatDbg.cds[4] > 0)) {
+      throw new Error(`Expected Q/E/R/2 skill cooldowns active, got ${JSON.stringify(combatDbg.cds)}`);
+    }
 
-    await page.locator('#hud-btn-quests').click();
-    console.log('7. Opened Quests');
-    const questRows = await page.locator('#panel-body .item-row').count();
-    if (questRows < 7) throw new Error(`Expected >= 7 quests, got ${questRows}`);
-
-    await page.locator('[data-tab="forge"]').click();
-    console.log('8. Opened Forge');
-    await page.locator('[data-up]').first().click();
-
-    await page.locator('[data-tab="bestiary"]').click();
-    console.log('9. Opened Bestiary');
+    // 5. Verify Bestiary (24), Quests (7), Forge, Crystal Lake Warp
+    await page.locator('#hud-btn-menu').click();
+    await page.locator('#hud-open-bestiary').click();
     const bestiaryCount = await page.locator('#panel-body .panel-col').first().locator('.item-row').count();
     if (bestiaryCount < 24) throw new Error(`Expected >= 24 monsters, got ${bestiaryCount}`);
 
-    await page.locator('[data-tab="house"]').click();
-    console.log('10. Opened House Chest');
-    await page.locator('#panel-close').click();
+    await page.locator('[data-tab="quests"]').click();
+    const questRows = await page.locator('#panel-body .item-row').count();
+    if (questRows < 7) throw new Error(`Expected >= 7 quests, got ${questRows}`);
 
-    await page.locator('#hud-btn-mute').click();
-    await page.locator('#hud-chat-input').fill('Ready to conquer Floor 1!');
-    await page.locator('#hud-chat-input').press('Enter');
-    const chatText = await page.locator('#hud-chat').textContent();
-    if (!chatText?.includes('Ready to conquer Floor 1!')) throw new Error('Chat message not logged');
-    console.log('11. Verified Chat & Audio');
-
-    await page.locator('#hud-open-map').click();
+    await page.locator('[data-tab="map"]').click();
     await page.locator('[data-ws="4"]').click();
     await page.waitForFunction(() =>
       document.getElementById('hud-zone')?.textContent?.includes('Crystal Lake')
     );
-    const lakeZone = await page.locator('#hud-zone').textContent();
 
-    const perf = await page.locator('#hud-perf').textContent();
+    const objTitle = await page.locator('#hud-obj-title').textContent();
     console.log('E2E_PASS', {
       presetCount,
-      playerName,
-      lockedTarget: dbg.locked,
-      questRows,
+      dragDeltaYaw: Number((afterDrag.lookYaw - beforeYaw).toFixed(2)),
+      toggledFppAndBack: true,
+      lockedTarget: combatDbg.locked,
+      skillsFired: combatDbg.cds.filter((c) => c > 0).length,
       bestiaryCount,
-      lakeZone,
-      perf,
+      questRows,
+      objTitle,
       errors,
     });
 

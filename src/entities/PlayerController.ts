@@ -14,6 +14,9 @@ import {
 } from '../world/terrainMath';
 import { AnimState, AvatarAnimator } from './AvatarAnimator';
 import { AvatarJoints, createAvatarRig } from './AvatarRig';
+import { buildWeaponMesh, disposeObjectTree } from './WeaponMesh';
+
+export type CameraMode = 'tpp' | 'fpp';
 
 export class PlayerController {
   readonly joints: AvatarJoints;
@@ -21,10 +24,13 @@ export class PlayerController {
   readonly pos = new THREE.Vector3(0, 4.0, 14);
   readonly vel = new THREE.Vector3();
 
-  yaw = Math.PI; // Facing North toward Fountain at (0,0)
-  camYaw = Math.PI;
-  camPitch = 0.28;
-  camDistance = 5.8;
+  // Unified eye-direction angles:
+  // forward = (sin(lookYaw), 0, cos(lookYaw)); PI = facing North (-Z toward Fountain)
+  yaw = Math.PI;
+  lookYaw = Math.PI;
+  lookPitch = -0.1; // Slight comfortable downward angle in TPP, 0 = horizon
+  camMode: CameraMode = 'tpp';
+  camDistance = 4.6;
 
   grounded = true;
   swimming = false;
@@ -34,17 +40,39 @@ export class PlayerController {
   dodgeDir = new THREE.Vector3();
   pointerLocked = false;
 
+  // Screen shake impulse
+  shakeIntensity = 0;
+
+  // First-person 3D weapon viewmodel attached to camera
+  private readonly fppGroup = new THREE.Group();
+  private readonly fppMainSlot = new THREE.Group();
+  private readonly fppOffSlot = new THREE.Group();
+  private fppSwingTimer = 0;
+  private fppSwingDir = 1;
+  private bobPhase = 0;
+
+  // Callbacks for clean click-vs-drag attack & guard
+  onQuickAttack?: () => void;
+  onGuardChange?: (guarding: boolean) => void;
+  onCameraModeChange?: (mode: CameraMode) => void;
+
   private readonly keys = new Set<string>();
   private readonly moveDir = new THREE.Vector3();
-  private readonly camTarget = new THREE.Vector3();
-  private smoothCamDist = 5.8;
-  private isDraggingCam = false;
-  private lastMouseX = 0;
-  private lastMouseY = 0;
+  private readonly lookTarget = new THREE.Vector3();
+  private smoothCamDist = 4.6;
   private inputEnabled = false;
+
+  // Pointer drag vs click state
+  private pointerDownBtn: number | null = null;
+  private lastX = 0;
+  private lastY = 0;
+  private movedDist = 0;
+  private holdingAttack = false;
+  private holdAttackTime = 0;
 
   constructor(
     scene: THREE.Scene,
+    private readonly camera: THREE.PerspectiveCamera,
     config: AvatarConfig,
     mainWeapon: WeaponDef,
     offhandWeapon: WeaponDef | null,
@@ -56,6 +84,17 @@ export class PlayerController {
     this.joints.root.rotation.y = this.yaw;
     scene.add(this.joints.root);
 
+    // Setup First-Person Viewmodel attached to camera
+    this.fppMainSlot.position.set(0.36, -0.34, -0.62);
+    this.fppOffSlot.position.set(-0.38, -0.36, -0.58);
+    this.fppGroup.add(this.fppMainSlot, this.fppOffSlot);
+    this.fppGroup.visible = false;
+    this.camera.add(this.fppGroup);
+    if (!scene.children.includes(this.camera)) {
+      scene.add(this.camera);
+    }
+    this.rebuildFppViewmodel(mainWeapon, offhandWeapon);
+
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -65,11 +104,49 @@ export class PlayerController {
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
   }
 
+  getForwardXZ(): { x: number; z: number } {
+    return { x: Math.sin(this.lookYaw), z: Math.cos(this.lookYaw) };
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    if (this.camMode === mode) return;
+    this.camMode = mode;
+    if (mode === 'fpp') {
+      this.joints.root.visible = false;
+      this.fppGroup.visible = true;
+      this.lookPitch = clamp(this.lookPitch, -0.85, 0.85);
+    } else {
+      this.joints.root.visible = true;
+      this.fppGroup.visible = false;
+      if (this.camDistance < 2.4) this.camDistance = 4.2;
+      this.lookPitch = clamp(this.lookPitch, -0.95, 0.42);
+    }
+    this.onCameraModeChange?.(mode);
+  }
+
+  toggleCameraMode(): CameraMode {
+    const next: CameraMode = this.camMode === 'tpp' ? 'fpp' : 'tpp';
+    this.setCameraMode(next);
+    return next;
+  }
+
+  triggerFppSwing(isSkill = false): void {
+    this.fppSwingTimer = isSkill ? 0.34 : 0.24;
+    this.fppSwingDir = -this.fppSwingDir;
+    this.shakeIntensity = Math.max(this.shakeIntensity, isSkill ? 0.12 : 0.045);
+  }
+
+  addShake(amount: number): void {
+    this.shakeIntensity = Math.min(0.32, Math.max(this.shakeIntensity, amount));
+  }
+
   setInputEnabled(enabled: boolean): void {
     this.inputEnabled = enabled;
     if (!enabled) {
       this.keys.clear();
       this.guarding = false;
+      this.holdingAttack = false;
+      this.pointerDownBtn = null;
       if (document.pointerLockElement === this.canvas) {
         document.exitPointerLock();
       }
@@ -91,13 +168,13 @@ export class PlayerController {
 
   triggerDodge(staminaOk: boolean): boolean {
     if (this.dodgeTimer > 0 || this.swimming || !staminaOk) return false;
-    this.dodgeTimer = 0.34;
+    this.dodgeTimer = 0.32;
     if (this.moveDir.lengthSq() > 0.01) {
       this.dodgeDir.copy(this.moveDir).normalize();
     } else {
-      this.dodgeDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.dodgeDir.set(Math.sin(this.lookYaw), 0, Math.cos(this.lookYaw));
     }
-    this.animator.triggerAction('dodge', 0.34);
+    this.animator.triggerAction('dodge', 0.32);
     return true;
   }
 
@@ -115,6 +192,42 @@ export class PlayerController {
     artifacts: ArtifactDef[]
   ): void {
     this.joints.rebuild(config, mainWeapon, offhandWeapon, artifacts);
+    this.rebuildFppViewmodel(mainWeapon, offhandWeapon);
+  }
+
+  private rebuildFppViewmodel(mainWeapon: WeaponDef, offhandWeapon: WeaponDef | null): void {
+    while (this.fppMainSlot.children.length > 0) {
+      const c = this.fppMainSlot.children[0];
+      this.fppMainSlot.remove(c);
+      disposeObjectTree(c);
+    }
+    while (this.fppOffSlot.children.length > 0) {
+      const c = this.fppOffSlot.children[0];
+      this.fppOffSlot.remove(c);
+      disposeObjectTree(c);
+    }
+
+    const mwMesh = buildWeaponMesh(mainWeapon);
+    mwMesh.scale.setScalar(0.62);
+    mwMesh.rotation.set(-0.35, 0.25, 0.15);
+    this.fppMainSlot.add(mwMesh);
+
+    if (offhandWeapon) {
+      const owMesh = buildWeaponMesh(offhandWeapon);
+      owMesh.scale.setScalar(0.56);
+      if (offhandWeapon.category === 'shield') {
+        owMesh.rotation.set(0, 0.35, 0);
+        owMesh.position.set(0.05, 0.08, 0.08);
+      } else {
+        owMesh.rotation.set(-0.35, -0.25, -0.15);
+      }
+      this.fppOffSlot.add(owMesh);
+    } else if (mainWeapon.category === 'twin_daggers') {
+      const offDagger = buildWeaponMesh(mainWeapon);
+      offDagger.scale.setScalar(0.6);
+      offDagger.rotation.set(-0.35, -0.25, -0.15);
+      this.fppOffSlot.add(offDagger);
+    }
   }
 
   update(
@@ -126,33 +239,50 @@ export class PlayerController {
     isDead: boolean
   ): void {
     if (isDead) {
+      this.joints.root.visible = true;
+      this.fppGroup.visible = false;
       this.animator.update(this.joints, dt, 'dead', 0);
-      this.updateCamera(dt, camera);
+      this.updateCamera(dt, camera, false);
       return;
     }
 
-    // Q/E optional camera rotation for trackpad friendliness
-    if (this.inputEnabled) {
-      if (this.keys.has('KeyQ')) this.camYaw += dt * 2.1;
-      if (this.keys.has('KeyE')) this.camYaw -= dt * 2.1;
+    // Smooth hold-to-attack continuous combo
+    if (this.inputEnabled && this.holdingAttack) {
+      this.holdAttackTime += dt;
+      if (this.holdAttackTime >= 0.22) {
+        this.onQuickAttack?.();
+      }
     }
 
-    // Compute camera-relative movement vector
-    let inputX = 0;
-    let inputZ = 0;
+    // Arrow keys smoothly rotate camera 360° for laptop/trackpad comfort
     if (this.inputEnabled) {
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) inputZ += 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) inputZ -= 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) inputX -= 1;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) inputX += 1;
+      const turnRate = 2.25;
+      if (this.keys.has('ArrowLeft')) this.lookYaw += turnRate * dt;
+      if (this.keys.has('ArrowRight')) this.lookYaw -= turnRate * dt;
+      if (this.keys.has('ArrowUp')) {
+        this.lookPitch = clamp(this.lookPitch + 1.45 * dt, -0.9, this.camMode === 'fpp' ? 0.85 : 0.42);
+      }
+      if (this.keys.has('ArrowDown')) {
+        this.lookPitch = clamp(this.lookPitch - 1.45 * dt, -0.9, this.camMode === 'fpp' ? 0.85 : 0.42);
+      }
     }
 
-    const fwdX = -Math.sin(this.camYaw);
-    const fwdZ = -Math.cos(this.camYaw);
-    const rightX = Math.cos(this.camYaw);
-    const rightZ = -Math.sin(this.camYaw);
+    // Camera-aligned WASD movement (forward = avatar eye direction!)
+    let inputForward = 0;
+    let inputRight = 0;
+    if (this.inputEnabled) {
+      if (this.keys.has('KeyW')) inputForward += 1;
+      if (this.keys.has('KeyS')) inputForward -= 1;
+      if (this.keys.has('KeyD')) inputRight += 1;
+      if (this.keys.has('KeyA')) inputRight -= 1;
+    }
 
-    this.moveDir.set(fwdX * inputZ + rightX * inputX, 0, fwdZ * inputZ + rightZ * inputX);
+    const fwdX = Math.sin(this.lookYaw);
+    const fwdZ = Math.cos(this.lookYaw);
+    const rightX = -Math.cos(this.lookYaw);
+    const rightZ = Math.sin(this.lookYaw);
+
+    this.moveDir.set(fwdX * inputForward + rightX * inputRight, 0, fwdZ * inputForward + rightZ * inputRight);
     const hasInput = this.moveDir.lengthSq() > 0.001;
     if (hasInput) this.moveDir.normalize();
 
@@ -163,31 +293,40 @@ export class PlayerController {
       !this.guarding &&
       this.dodgeTimer <= 0;
 
-    // Horizontal motion
+    // Horizontal motion + Avatar facing matches eye direction cleanly
     if (this.dodgeTimer > 0) {
       this.dodgeTimer -= dt;
-      const dodgeSpeed = 14.5 * moveSpeedMultiplier;
+      const dodgeSpeed = 15.0 * moveSpeedMultiplier;
       this.pos.x += this.dodgeDir.x * dodgeSpeed * dt;
       this.pos.z += this.dodgeDir.z * dodgeSpeed * dt;
       this.yaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
     } else if (hasInput) {
-      const baseSpeed = this.swimming ? 5.6 * swimSpeedMultiplier : this.sprinting ? 10.6 : 7.0;
-      const speed = baseSpeed * (this.guarding ? 0.55 : 1.0) * moveSpeedMultiplier;
+      const baseSpeed = this.swimming ? 5.8 * swimSpeedMultiplier : this.sprinting ? 11.0 : 7.4;
+      const speed = baseSpeed * (this.guarding ? 0.58 : 1.0) * moveSpeedMultiplier;
       this.pos.x += this.moveDir.x * speed * dt;
       this.pos.z += this.moveDir.z * speed * dt;
 
-      const targetYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
+      // In FPP or while strafing/moving forward, avatar aligns with eye direction (lookYaw)
+      const targetYaw =
+        this.camMode === 'fpp' || this.pointerLocked || this.guarding || inputForward >= 0
+          ? this.lookYaw
+          : Math.atan2(this.moveDir.x, this.moveDir.z);
       let diff = targetYaw - this.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.yaw += diff * Math.min(1, dt * 14);
+      this.yaw += diff * Math.min(1, dt * 16);
+    } else {
+      // Gently turn avatar toward current view direction so eyes match camera!
+      let diff = this.lookYaw - this.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.yaw += diff * Math.min(1, dt * 10);
     }
 
     // Clamp to playable world bounds
     this.pos.x = clamp(this.pos.x, -WORLD_PLAYABLE_LIMIT, WORLD_PLAYABLE_LIMIT);
     this.pos.z = clamp(this.pos.z, -WORLD_PLAYABLE_LIMIT, WORLD_PLAYABLE_LIMIT);
 
-    // Resolve smooth obstacle & enterable wall collisions
     collisions.resolveMovement(this.pos, 0.48);
 
     // Vertical physics: Terrain, Bridges, Interiors & Water Swimming
@@ -227,6 +366,8 @@ export class PlayerController {
 
     this.joints.root.position.copy(this.pos);
     this.joints.root.rotation.y = this.yaw;
+    this.joints.root.visible = this.camMode === 'tpp';
+    this.fppGroup.visible = this.camMode === 'fpp';
 
     let loco: AnimState = 'idle';
     if (this.swimming) loco = 'swim';
@@ -234,33 +375,99 @@ export class PlayerController {
     else if (this.guarding) loco = 'guard';
     else if (hasInput) loco = this.sprinting ? 'sprint' : 'run';
 
-    this.animator.update(this.joints, dt, loco, hasInput ? (this.sprinting ? 1 : 0.65) : 0);
-    this.updateCamera(dt, camera);
+    if (this.camMode === 'tpp') {
+      this.animator.update(this.joints, dt, loco, hasInput ? (this.sprinting ? 1 : 0.65) : 0);
+    } else {
+      this.updateFppViewmodel(dt, hasInput);
+    }
+
+    this.updateCamera(dt, camera, hasInput);
   }
 
-  private updateCamera(dt: number, camera: THREE.PerspectiveCamera): void {
+  private updateFppViewmodel(dt: number, moving: boolean): void {
+    if (moving && this.grounded) {
+      this.bobPhase += dt * (this.sprinting ? 13 : 9);
+    } else {
+      this.bobPhase += dt * 1.8;
+    }
+    const bobX = Math.cos(this.bobPhase) * (moving ? 0.025 : 0.004);
+    const bobY = Math.abs(Math.sin(this.bobPhase)) * (moving ? 0.028 : 0.005);
+
+    if (this.fppSwingTimer > 0) {
+      this.fppSwingTimer = Math.max(0, this.fppSwingTimer - dt);
+      const p = 1 - this.fppSwingTimer / 0.28;
+      const swing = Math.sin(p * Math.PI);
+      this.fppMainSlot.position.set(0.36 - swing * 0.32 * this.fppSwingDir, -0.34 + swing * 0.14, -0.62 - swing * 0.22);
+      this.fppMainSlot.rotation.set(-swing * 1.2, swing * 0.8 * this.fppSwingDir, swing * 0.65 * this.fppSwingDir);
+    } else if (this.guarding) {
+      this.fppMainSlot.position.set(0.16, -0.22, -0.52);
+      this.fppMainSlot.rotation.set(0.25, 0.75, 0.85);
+      this.fppOffSlot.position.set(-0.18, -0.2, -0.48);
+    } else {
+      this.fppMainSlot.position.set(0.36 + bobX, -0.34 + bobY, -0.62);
+      this.fppMainSlot.rotation.set(0, 0, 0);
+      this.fppOffSlot.position.set(-0.38 - bobX, -0.36 + bobY, -0.58);
+    }
+  }
+
+  private updateCamera(dt: number, camera: THREE.PerspectiveCamera, _moving: boolean): void {
+    if (this.shakeIntensity > 0) {
+      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.85);
+    }
+    const sx = (Math.random() - 0.5) * this.shakeIntensity;
+    const sy = (Math.random() - 0.5) * this.shakeIntensity;
+
+    const eyeY = this.pos.y + (this.swimming ? 1.1 : 1.66);
+    const cosP = Math.cos(this.lookPitch);
+    const sinP = Math.sin(this.lookPitch);
+    const dirX = Math.sin(this.lookYaw) * cosP;
+    const dirY = sinP;
+    const dirZ = Math.cos(this.lookYaw) * cosP;
+
+    if (this.camMode === 'fpp') {
+      camera.position.set(this.pos.x + sx * 0.3, eyeY + sy * 0.3, this.pos.z);
+      this.lookTarget.set(
+        this.pos.x + dirX * 20,
+        eyeY + dirY * 20,
+        this.pos.z + dirZ * 20
+      );
+      camera.lookAt(this.lookTarget);
+      return;
+    }
+
+    // TPP Over-The-Shoulder: Camera positioned BEHIND avatar looking in avatar's exact eye direction!
     const inside = getInsideInterior(this.pos.x, this.pos.z);
-    const targetDist = inside ? Math.min(this.camDistance, 3.1) : this.camDistance;
-    this.smoothCamDist += (targetDist - this.smoothCamDist) * (1 - Math.exp(-10 * dt));
+    const targetDist = inside ? Math.min(this.camDistance, 2.75) : this.camDistance;
+    this.smoothCamDist += (targetDist - this.smoothCamDist) * (1 - Math.exp(-12 * dt));
 
-    this.camTarget.set(this.pos.x, this.pos.y + 1.48, this.pos.z);
-    const horizDist = Math.cos(this.camPitch) * this.smoothCamDist;
-    const vertDist = Math.sin(this.camPitch) * this.smoothCamDist;
+    const rightX = -Math.cos(this.lookYaw);
+    const rightZ = Math.sin(this.lookYaw);
+    const shoulderOffset = 0.42;
 
-    const camX = this.camTarget.x + Math.sin(this.camYaw) * horizDist;
-    const camZ = this.camTarget.z + Math.cos(this.camYaw) * horizDist;
-    let camY = this.camTarget.y + vertDist;
+    const anchorX = this.pos.x + rightX * shoulderOffset;
+    const anchorY = eyeY - 0.06;
+    const anchorZ = this.pos.z + rightZ * shoulderOffset;
+
+    const camX = anchorX - dirX * this.smoothCamDist + sx;
+    let camY = anchorY - dirY * this.smoothCamDist + sy;
+    const camZ = anchorZ - dirZ * this.smoothCamDist;
 
     const terrainUnderCam = getTerrainHeight(camX, camZ);
-    if (!inside && camY < terrainUnderCam + 0.65) {
-      camY = terrainUnderCam + 0.65;
+    if (!inside && camY < terrainUnderCam + 0.55) {
+      camY = terrainUnderCam + 0.55;
     }
-    if (inside && camY > inside.ceilingY - 0.6) {
-      camY = inside.ceilingY - 0.6;
+    if (inside && camY > inside.ceilingY - 0.55) {
+      camY = inside.ceilingY - 0.55;
     }
 
     camera.position.set(camX, camY, camZ);
-    camera.lookAt(this.camTarget);
+    // Look forward ahead along avatar's eye direction!
+    this.lookTarget.set(
+      anchorX + dirX * 14,
+      anchorY + dirY * 14,
+      anchorZ + dirZ * 14
+    );
+    camera.lookAt(this.lookTarget);
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -274,39 +481,87 @@ export class PlayerController {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (!this.inputEnabled) return;
-    if (e.button === 1 || (e.button === 0 && !this.pointerLocked && e.shiftKey)) {
-      this.isDraggingCam = true;
-      this.lastMouseX = e.clientX;
-      this.lastMouseY = e.clientY;
-    } else if (e.button === 2 && !this.pointerLocked) {
-      this.isDraggingCam = true;
-      this.lastMouseX = e.clientX;
-      this.lastMouseY = e.clientY;
-    }
-  };
+    this.pointerDownBtn = e.button;
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+    this.movedDist = 0;
 
-  private onPointerUp = (): void => {
-    this.isDraggingCam = false;
+    if (this.pointerLocked) {
+      if (e.button === 0) {
+        this.holdingAttack = true;
+        this.holdAttackTime = 0;
+        this.onQuickAttack?.();
+      } else if (e.button === 2) {
+        this.onGuardChange?.(true);
+      }
+      return;
+    }
+
+    // Even without pointer-lock: LMB starts potential hold-attack (canceled if dragged to look!),
+    // RMB starts guard OR right-drag look!
+    if (e.button === 0) {
+      this.holdingAttack = true;
+      this.holdAttackTime = 0;
+    } else if (e.button === 2) {
+      this.onGuardChange?.(true);
+    }
   };
 
   private onPointerMove = (e: PointerEvent): void => {
     if (!this.inputEnabled) return;
+    const minPitch = this.camMode === 'fpp' ? -0.95 : -0.85;
+    const maxPitch = this.camMode === 'fpp' ? 0.88 : 0.42;
+
     if (this.pointerLocked) {
-      this.camYaw -= e.movementX * 0.0032;
-      this.camPitch = clamp(this.camPitch + e.movementY * 0.0028, -0.18, 1.15);
-    } else if (this.isDraggingCam) {
-      const dx = e.clientX - this.lastMouseX;
-      const dy = e.clientY - this.lastMouseY;
-      this.lastMouseX = e.clientX;
-      this.lastMouseY = e.clientY;
-      this.camYaw -= dx * 0.0052;
-      this.camPitch = clamp(this.camPitch + dy * 0.0045, -0.18, 1.15);
+      this.lookYaw -= e.movementX * 0.0028;
+      this.lookPitch = clamp(this.lookPitch - e.movementY * 0.0025, minPitch, maxPitch);
+      return;
+    }
+
+    if (this.pointerDownBtn !== null) {
+      const dx = e.clientX - this.lastX;
+      const dy = e.clientY - this.lastY;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+      this.movedDist += Math.hypot(dx, dy);
+
+      if (this.movedDist > 5) {
+        // User is dragging to look around 360°! Cancel hold-attack so looking around feels silky smooth
+        this.holdingAttack = false;
+        this.lookYaw -= dx * 0.0052;
+        this.lookPitch = clamp(this.lookPitch - dy * 0.0046, minPitch, maxPitch);
+      }
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (e.button === 0) {
+      // Short click without drag -> immediate crisp Light Attack!
+      if (this.inputEnabled && !this.pointerLocked && this.pointerDownBtn === 0 && this.movedDist <= 5) {
+        this.onQuickAttack?.();
+      }
+      this.holdingAttack = false;
+    } else if (e.button === 2) {
+      this.onGuardChange?.(false);
+    }
+    if (this.pointerDownBtn === e.button) {
+      this.pointerDownBtn = null;
     }
   };
 
   private onWheel = (e: WheelEvent): void => {
     if (!this.inputEnabled) return;
-    this.camDistance = clamp(this.camDistance + e.deltaY * 0.006, 2.8, 14.0);
+    if (this.camMode === 'fpp') {
+      if (e.deltaY > 0) {
+        this.camDistance = 2.4;
+        this.setCameraMode('tpp');
+      }
+      return;
+    }
+    this.camDistance = clamp(this.camDistance + e.deltaY * 0.0055, 1.4, 9.5);
+    if (this.camDistance <= 1.65) {
+      this.setCameraMode('fpp');
+    }
   };
 
   private onPointerLockChange = (): void => {
@@ -321,6 +576,7 @@ export class PlayerController {
     window.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('wheel', this.onWheel);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    this.camera.remove(this.fppGroup);
     this.joints.dispose();
   }
 }

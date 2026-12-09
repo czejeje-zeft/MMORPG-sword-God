@@ -198,19 +198,29 @@ export class LootAndVfxManager {
       s.mesh.scale.setScalar(s.life / s.maxLife);
     }
 
-    // Animate drops + auto-magnet Col within 2.4m
+    // Animate drops + smooth Auto-Loot Magnet for ALL dropped items within 3.8m!
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.age += dt;
       d.mesh.rotation.y += dt * 2.1;
       d.mesh.position.y = d.y + 0.45 + Math.sin(d.age * 3.0) * 0.14;
 
-      const dist = Math.hypot(d.x - playerPos.x, d.z - playerPos.z);
-      if (d.kind === 'col' && dist < 2.8) {
-        onAutoPickup(d);
-        this.collectItem(i, inventory);
+      const dx = playerPos.x - d.x;
+      const dz = playerPos.z - d.z;
+      const dist = Math.hypot(dx, dz);
+      if (d.age > 0.35 && dist < 4.2) {
+        // Glide smoothly toward player
+        const pull = Math.min(1, dt * 8.5);
+        d.x += dx * pull;
+        d.z += dz * pull;
+        d.mesh.position.x = d.x;
+        d.mesh.position.z = d.z;
+        if (dist < 1.35) {
+          onAutoPickup(d);
+          this.collectItem(i, inventory);
+          continue;
+        }
       } else if (d.age > 120) {
-        // Expire old drops cleanly after 2 minutes
         this.scene.remove(d.mesh);
         this.drops.splice(i, 1);
       }

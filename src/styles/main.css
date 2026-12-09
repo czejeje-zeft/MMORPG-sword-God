@@ -838,3 +838,253 @@ body,
   border: 2px solid var(--accent-amber);
   background: rgba(10, 17, 28, 0.92);
 }
+
+/* Minimalist Uncluttered HUD & Collapsible Drawer */
+.aim-reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+  pointer-events: none;
+  z-index: 12;
+  transition: width 0.15s ease, height 0.15s ease, border 0.15s ease;
+}
+
+.aim-reticle.fpp {
+  width: 14px;
+  height: 14px;
+  background: transparent;
+  border: 2px solid rgba(224, 242, 254, 0.9);
+}
+
+.unit-slim {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 224px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dual-mini-bars {
+  display: flex;
+  gap: 6px;
+}
+
+.compass-pill {
+  padding: 5px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.compass-dir {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-cyan);
+  min-width: 22px;
+  text-align: center;
+}
+
+.objective-ribbon {
+  text-align: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.obj-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef08a;
+  letter-spacing: 0.03em;
+}
+
+.obj-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.minimap-compact {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-pill-row {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-btn {
+  background: rgba(20, 36, 56, 0.92);
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  color: var(--text-main);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(34, 62, 94, 0.98);
+}
+
+.menu-drawer {
+  position: fixed;
+  top: 168px;
+  right: 14px;
+  width: 278px;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-glass-strong);
+  z-index: 30;
+}
+
+.drawer-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
+}
+
+.drawer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.drawer-grid .sao-btn {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.controls-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.chat-box-slim {
+  position: fixed;
+  bottom: 76px;
+  left: 14px;
+  width: 256px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: opacity 0.45s ease;
+}
+
+.chat-box-slim.faded {
+  opacity: 0.28;
+}
+
+.chat-box-slim:hover {
+  opacity: 1;
+}
+
+.action-bar-clean {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sk-tile {
+  position: relative;
+  width: 52px;
+  height: 46px;
+  background: rgba(14, 24, 40, 0.88);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 7px;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.sk-tile:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(24, 44, 70, 0.96);
+}
+
+.sk-tile.cooling {
+  opacity: 0.5;
+}
+
+.sk-tile.ult {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.sk-tile.ult.ready-ult {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, rgba(180, 120, 12, 0.72), rgba(92, 52, 8, 0.9));
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.5);
+  opacity: 1;
+}
+
+.sk-tile.pot {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.sk-k {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--accent-cyan);
+}
+
+.sk-n {
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 5px;
+}
+
+.sk-c {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-dim);
+}
+
+.perf-subtle {
+  position: fixed;
+  bottom: 10px;
+  right: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(52, 211, 153, 0.75);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}

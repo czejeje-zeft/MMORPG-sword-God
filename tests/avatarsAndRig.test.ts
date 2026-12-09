@@ -18,12 +18,12 @@ describe('Schedule 2: Character Presets, Weapons & Artifacts Catalog', () => {
     expect(new Set(ARTIFACTS.map((a) => a.id)).size).toBe(12);
   });
 
-  it('grants 4 Sword Skills per weapon category and unlocks Starburst Stream in Dual-Wield', () => {
+  it('grants 7 ergonomic Skills + Ultimate per weapon category and unlocks Starburst Stream in Dual-Wield', () => {
     const swordSkills = getSkillsForWeapon('sword_1h', false);
-    expect(swordSkills.length).toBe(4);
+    expect(swordSkills.length).toBe(7);
 
     const dualSkills = getSkillsForWeapon('sword_1h', true);
-    expect(dualSkills.length).toBe(4);
+    expect(dualSkills.length).toBe(7);
     expect(dualSkills.some((s) => s.id === 'starburst_stream')).toBe(true);
   });
 });
