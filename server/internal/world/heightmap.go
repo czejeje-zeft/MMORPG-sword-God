@@ -60,6 +60,11 @@ func (r Rect2D) Center() Vec3 {
 	return Vec3{X: cx, Y: HeightAt(cx, cz), Z: cz}
 }
 
+// PlazaCenterRect returns the bounding rectangle of the Central Town Square (Alun-Alun).
+func PlazaCenterRect() Rect2D {
+	return Rect2D{ID: "plaza", Name: "Central Town Square", MinX: -85, MaxX: 85, MinZ: -85, MaxZ: 85}
+}
+
 // Key landmark coordinates inside Desa Pemula & Wilderness (exact parity with Godot 4 client).
 var (
 	PlazaCenter       = Vec3{X: 0, Y: 0, Z: 0}
