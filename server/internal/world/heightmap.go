@@ -71,20 +71,22 @@ var (
 	ChiefManorRect    = Rect2D{ID: "chief_manor", Name: "Village Chief's Manor & Mint", MinX: -70, MaxX: 70, MinZ: 110, MaxZ: 210}
 	KnightDojoRect    = Rect2D{ID: "knight_dojo", Name: "Knight Garrison & Training Center", MinX: 140, MaxX: 360, MinZ: 130, MaxZ: 340}
 	SchoolAcademyRect = Rect2D{ID: "school_academy", Name: "Village School & Academy", MinX: -360, MaxX: -140, MinZ: 130, MaxZ: 310}
-	GrandMarketRect   = Rect2D{ID: "grand_market", Name: "Grand Market (Pasar)", MinX: 110, MaxX: 330, MinZ: -240, MaxZ: -70}
+	GrandMarketRect   = Rect2D{ID: "grand_market", Name: "Grand Market (Pasar)", MinX: 110, MaxX: 310, MinZ: -240, MaxZ: -70}
 	RestaurantRect    = Rect2D{ID: "restaurant", Name: "The Golden Hearth Restaurant", MinX: -240, MaxX: -110, MinZ: -170, MaxZ: -75}
 	MotelRect         = Rect2D{ID: "motel", Name: "Traveler's Rest Motel", MinX: -340, MaxX: -190, MinZ: -280, MaxZ: -185}
 	ButcherRect       = Rect2D{ID: "butcher", Name: "Butcher Abattoir & Smokehouse", MinX: 310, MaxX: 390, MinZ: -105, MaxZ: -35}
 	BlacksmithRect    = Rect2D{ID: "blacksmith", Name: "Blacksmith Forge & Smelter", MinX: 310, MaxX: 400, MinZ: 35, MaxZ: 115}
+	CarpenterRect     = Rect2D{ID: "carpenter", Name: "Carpenter & Fletcher", MinX: 235, MaxX: 300, MinZ: 40, MaxZ: 100}
 	AlchemistRect     = Rect2D{ID: "alchemist", Name: "Alchemist Apothecary & Clinic", MinX: -390, MaxX: -290, MinZ: 35, MaxZ: 115}
-	MillBakeryRect    = Rect2D{ID: "mill_bakery", Name: "Windmill & Bakery", MinX: 220, MaxX: 300, MinZ: -340, MaxZ: -260}
+	MillBakeryRect    = Rect2D{ID: "mill_bakery", Name: "Windmill & Bakery", MinX: 340, MaxX: 420, MinZ: -245, MaxZ: -165}
 	TannerTailorRect  = Rect2D{ID: "tanner_tailor", Name: "Tannery & Tailor Guild", MinX: 390, MaxX: 465, MinZ: -130, MaxZ: -50}
 
-	// Scenic Emerald River bridges (crossings clear of swimming penalty!).
-	RiverBridgeWestRoad = Rect2D{ID: "bridge_west", Name: "Emerald River West Bridge", MinX: -960, MaxX: -800, MinZ: -6, MaxZ: 6}
-	RiverBridgeSouth    = Rect2D{ID: "bridge_south", Name: "Emerald River Caravan Bridge", MinX: -1055, MaxX: -885, MinZ: -466, MaxZ: -454}
+	// Scenic Emerald River bridges & Misty Lake Pier (dry shore-to-shore crossings clear of swimming penalty!).
+	RiverBridgeWestRoad = Rect2D{ID: "bridge_west", Name: "Emerald River West Bridge", MinX: -1110, MaxX: -800, MinZ: -6, MaxZ: 6}
+	RiverBridgeSouth    = Rect2D{ID: "bridge_south", Name: "Emerald River Caravan Bridge", MinX: -1060, MaxX: -910, MinZ: -466, MaxZ: -454}
+	MistyLakePierRect   = Rect2D{ID: "misty_lake_pier", Name: "Misty Lake Fishing Pier", MinX: -844, MaxX: -796, MinZ: -124, MaxZ: -116}
 
-	// Four fortified village gates (each 24m wide passage through the 6m palisade wall at ±500m).
+	// Four fortified village gates (each 28m wide passage through the 6m palisade wall at ±500m).
 	VillageGates = []Vec3{
 		{X: 0, Y: 0, Z: 500},  // North Gate -> Wolf Ridge & Deep Forest
 		{X: 0, Y: 0, Z: -500}, // South Gate -> Boar Meadows & Farm Road
@@ -114,6 +116,7 @@ var (
 		MotelRect,
 		ButcherRect,
 		BlacksmithRect,
+		CarpenterRect,
 		AlchemistRect,
 		MillBakeryRect,
 		TannerTailorRect,
@@ -133,6 +136,23 @@ func init() {
 	}
 }
 
+// HouseholdPos returns the exact deterministic 3D coordinate for each of the 48 NPC family homes (1..48),
+// shared identically with Godot's DesaPemulaBuilder._build_48_family_houses.
+func HouseholdPos(hh int) Vec3 {
+	if hh < 1 {
+		hh = 1
+	}
+	idx := hh - 1
+	row := idx / 12
+	col := idx % 12
+	x := -420.0 + float64(col)*76.0
+	z := -435.0 + float64(row)*52.0
+	if row >= 3 {
+		z = 365.0 + float64(col%2)*48.0
+	}
+	return Vec3{X: x, Y: HeightAt(x, z), Z: z}
+}
+
 // HeightAt computes exact deterministic terrain elevation (in meters) at world (x, z).
 // MUST remain bit-for-bit equivalent to client/scripts/world/WorldHeight.gd.
 func HeightAt(x, z float64) float64 {
@@ -140,7 +160,7 @@ func HeightAt(x, z float64) float64 {
 	maxAbs := math.Max(math.Abs(x), math.Abs(z))
 	villageBlend := smoothstep(460.0, 560.0, maxAbs)
 
-	// Rolling anime-fantasy hills outside the palisade walls.
+	// Rolling anime-fantasy hills outside the palisade walls (safely above water level except carved river & lake).
 	macro := math.Sin(x*0.0024)*6.5 + math.Cos(z*0.0021)*6.0 + math.Sin((x+z)*0.0017)*5.0
 	mid := math.Sin(x*0.0085+0.7)*2.2 + math.Cos(z*0.0079-0.4)*2.0
 	fine := math.Sin(x*0.025)*0.45 + math.Cos(z*0.023)*0.45
@@ -149,15 +169,17 @@ func HeightAt(x, z float64) float64 {
 	northRidge := smoothstep(650.0, 1650.0, z) * 26.0
 	eastQuarry := smoothstep(650.0, 1600.0, x) * 14.0
 
-	// Western Emerald River & Misty Lake carved gently below water level (-1.2m).
+	hillVal := math.Max(2.2, 5.2+macro*0.45+mid*0.65+fine+northRidge+eastQuarry)
+
+	// Western Emerald River & Misty Lake carved cleanly below water level (-1.2m).
 	riverCenterX := -880.0 + math.Sin(z*0.0032)*110.0
 	riverDist := math.Abs(x - riverCenterX)
-	riverCarve := (1.0 - smoothstep(14.0, 68.0, riverDist)) * 5.2
+	riverCarve := (1.0 - smoothstep(14.0, 68.0, riverDist)) * (hillVal + 4.5)
 
 	lakeDist := math.Hypot(x-(-980.0), z-(-120.0))
-	lakeCarve := (1.0 - smoothstep(95.0, 210.0, lakeDist)) * 6.5
+	lakeCarve := (1.0 - smoothstep(95.0, 210.0, lakeDist)) * (hillVal + 5.2)
 
-	wildY := 2.0 + macro + mid + fine + northRidge + eastQuarry - riverCarve - lakeCarve
+	wildY := hillVal - math.Max(riverCarve, lakeCarve)
 	villageY := 2.0 + math.Sin(x*0.004)*0.25 + math.Cos(z*0.004)*0.25
 
 	return villageY*(1.0-villageBlend) + wildY*villageBlend
@@ -188,9 +210,62 @@ func IsOnBridge(x, z float64) bool {
 	return RiverBridgeWestRoad.Contains(x, z) || RiverBridgeSouth.Contains(x, z)
 }
 
-// IsInWater returns true if terrain height at (x, z) is submerged beneath Emerald River / Misty Lake (unless on a bridge).
-func IsInWater(x, z float64) bool {
+// IsOnPier returns true if (x, z) stands atop the Misty Lake Fishing Pier.
+func IsOnPier(x, z float64) bool {
+	return MistyLakePierRect.Contains(x, z)
+}
+
+func clamp01(t float64) float64 {
+	if t < 0 {
+		return 0
+	}
+	if t > 1 {
+		return 1
+	}
+	return t
+}
+
+// BridgeDeckHeightAt computes the exact arched bridge deck elevation matching Godot's DesaPemulaBuilder.
+func BridgeDeckHeightAt(x, z float64) float64 {
+	if RiverBridgeWestRoad.Contains(x, z) {
+		t := clamp01((x - RiverBridgeWestRoad.MinX) / (RiverBridgeWestRoad.MaxX - RiverBridgeWestRoad.MinX))
+		h0 := math.Max(HeightAt(RiverBridgeWestRoad.MinX, 0.0), WaterLevelMeters+1.4)
+		h1 := math.Max(HeightAt(RiverBridgeWestRoad.MaxX, 0.0), WaterLevelMeters+1.4)
+		return h0 + (h1-h0)*t + math.Sin(math.Pi*t)*2.4
+	}
+	if RiverBridgeSouth.Contains(x, z) {
+		t := clamp01((x - RiverBridgeSouth.MinX) / (RiverBridgeSouth.MaxX - RiverBridgeSouth.MinX))
+		s0 := math.Max(HeightAt(RiverBridgeSouth.MinX, -460.0), WaterLevelMeters+1.4)
+		s1 := math.Max(HeightAt(RiverBridgeSouth.MaxX, -460.0), WaterLevelMeters+1.4)
+		return s0 + (s1-s0)*t + math.Sin(math.Pi*t)*2.4
+	}
+	return HeightAt(x, z)
+}
+
+// PierDeckHeight returns the authoritative top deck elevation of Misty Lake Pier.
+func PierDeckHeight() float64 {
+	return math.Max(HeightAt(MistyLakePierRect.MaxX, -120.0), WaterLevelMeters+1.1)
+}
+
+// SurfaceHeightAt returns the walkable surface height including arched bridges and Misty Lake Pier.
+func SurfaceHeightAt(x, z float64) float64 {
+	h := HeightAt(x, z)
 	if IsOnBridge(x, z) {
+		if bh := BridgeDeckHeightAt(x, z); bh > h {
+			h = bh
+		}
+	}
+	if IsOnPier(x, z) {
+		if ph := PierDeckHeight(); ph > h {
+			h = ph
+		}
+	}
+	return h
+}
+
+// IsInWater returns true if terrain height at (x, z) is submerged beneath Emerald River / Misty Lake (unless on a bridge or pier).
+func IsInWater(x, z float64) bool {
+	if IsOnBridge(x, z) || IsOnPier(x, z) {
 		return false
 	}
 	return HeightAt(x, z) < WaterLevelMeters
@@ -208,7 +283,7 @@ func CanCrossVillageWall(x0, z0, x1, z1 float64) bool {
 	mx := (x0 + x1) * 0.5
 	mz := (z0 + z1) * 0.5
 	for _, g := range VillageGates {
-		if math.Hypot(mx-g.X, mz-g.Z) <= 18.0 {
+		if math.Hypot(mx-g.X, mz-g.Z) <= 15.0 {
 			return true
 		}
 	}

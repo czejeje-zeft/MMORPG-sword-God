@@ -42,3 +42,39 @@ func TestActiveParryPoiseBreakAndWoodenDojoNonLethalSparring(t *testing.T) {
 		t.Fatalf("expected lethal steel strike to trigger permadeath: out=%+v alive=%v err=%v", lethalOut, b.Alive, err)
 	}
 }
+
+func TestWeaponClassReachAndSkillRouting(t *testing.T) {
+	cases := []struct {
+		tpl      string
+		wantSk   string
+		minReach float64
+	}{
+		{"greatsword_iron_heavy", "two_handed_sword", 3.0},
+		{"spear_catacomb_steel", "spear", 3.4},
+		{"dagger_shadow", "dagger", 2.0},
+		{"bow_heartwood_master", "bow_archery", 18.0},
+	}
+	for _, tc := range cases {
+		_, activeSk, effReach, ok := ResolveWeaponSkillSpec("BASIC_SLASH", tc.tpl)
+		if !ok || activeSk != tc.wantSk || effReach < tc.minReach {
+			t.Fatalf("weapon %s mapped to (%q, %.1fm, ok=%v), want (%q, >=%.1fm)", tc.tpl, activeSk, effReach, ok, tc.wantSk, tc.minReach)
+		}
+	}
+
+	eng := NewEngine()
+	now := time.Now()
+	archer := &world.PlayerBody{CharID: "archer", X: 0, Z: 0, HP: 100, MaxHP: 100, Stamina: 100, MaxStamina: 100, Energy: 100, Alive: true}
+	target := &world.PlayerBody{CharID: "target", X: 15.0, Z: 0, HP: 120, MaxHP: 120, Stamina: 100, MaxStamina: 100, Energy: 100, Alive: true}
+
+	// Melee longsword cannot connect at 15.0m range.
+	missOut, err := eng.ResolvePlayerWeaponStrike(archer, target, "BASIC_SLASH", "sword_iron_long", 20, 22, false, now)
+	if err != nil || missOut.Hit {
+		t.Fatalf("expected melee sword miss at 15m, got %+v err=%v", missOut, err)
+	}
+
+	// Longbow cleanly connects at 15.0m range!
+	bowOut, err := eng.ResolvePlayerWeaponStrike(archer, target, "BASIC_SLASH", "bow_heartwood_master", 20, 22, false, now.Add(500*time.Millisecond))
+	if err != nil || !bowOut.Hit || bowOut.DamageDealt <= 0 {
+		t.Fatalf("expected longbow hit at 15m, got %+v err=%v", bowOut, err)
+	}
+}

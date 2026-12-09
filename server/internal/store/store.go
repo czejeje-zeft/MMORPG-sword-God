@@ -1120,6 +1120,69 @@ func (s *Store) ConsumeItemAtomic(ctx context.Context, charID, itemUUID string) 
 	return it, tx.Commit()
 }
 
+// ConsumeBagMaterialsAtomic verifies and deducts required quantities across PLAYER_BAG stacks inside ONE ACID transaction.
+func (s *Store) ConsumeBagMaterialsAtomic(ctx context.Context, charID string, reqs map[string]int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for tplID, need := range reqs {
+		if need <= 0 {
+			continue
+		}
+		rows, err := tx.QueryContext(ctx,
+			`SELECT item_uuid, quantity FROM item_instances WHERE owner_entity_id = ? AND container_type = 'PLAYER_BAG' AND template_id = ? ORDER BY created_at ASC`,
+			charID, tplID,
+		)
+		if err != nil {
+			return err
+		}
+		type stackRow struct {
+			uuid string
+			qty  int
+		}
+		var stacks []stackRow
+		avail := 0
+		for rows.Next() {
+			var r stackRow
+			if err := rows.Scan(&r.uuid, &r.qty); err != nil {
+				rows.Close()
+				return err
+			}
+			stacks = append(stacks, r)
+			avail += r.qty
+		}
+		rows.Close()
+		if avail < need {
+			return fmt.Errorf("missing required material %s (have %d, need %d)", tplID, avail, need)
+		}
+
+		rem := need
+		for _, st := range stacks {
+			if rem <= 0 {
+				break
+			}
+			if st.qty <= rem {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM item_instances WHERE item_uuid = ?`, st.uuid); err != nil {
+					return err
+				}
+				rem -= st.qty
+			} else {
+				if _, err := tx.ExecContext(ctx, `UPDATE item_instances SET quantity = quantity - ? WHERE item_uuid = ?`, rem, st.uuid); err != nil {
+					return err
+				}
+				rem = 0
+			}
+		}
+	}
+	return tx.Commit()
+}
+
 // MotelRoomInfo summarizes one of the 40 physical rooms at Traveler's Rest Motel.
 type MotelRoomInfo struct {
 	RoomNumber      int    `json:"room_number"`

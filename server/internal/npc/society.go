@@ -109,20 +109,6 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 		lastProdHour: -1,
 	}
 
-	// Deterministic 48 family home coordinates arrayed across South, West, and North Residential Quarters.
-	homePosFor := func(hh int) world.Vec3 {
-		idx := hh - 1
-		row := idx / 12
-		col := idx % 12
-		x := -430.0 + float64(col)*78.0
-		z := -445.0 + float64(row)*48.0
-		if row >= 3 {
-			// North-West & North-East cottages
-			z = 365.0 + float64(col%2)*45.0
-		}
-		return world.Vec3{X: x, Y: world.HeightAt(x, z), Z: z}
-	}
-
 	type blueprint struct {
 		role        Role
 		count       int
@@ -152,10 +138,10 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 		{RoleHunterFisher, 6, 28, world.Rect2D{MinX: -680, MaxX: -560, MinZ: -200, MaxZ: 200}, 0, 0, 380, map[string]int{"raw_venison": 4}},
 		{RoleButcher, 4, 38, world.ButcherRect, 0, 0, 4500, map[string]int{"raw_boar_meat": 16, "smoked_boar_jerky": 14}},
 		{RoleMillerBaker, 4, 35, world.MillBakeryRect, 0, 0, 2200, map[string]int{"bread_village_loaf": 28}},
-		{RoleBlacksmith, 5, 42, world.BlacksmithRect, 0, 0, 6500, map[string]int{"sword_wooden_dojo": 6, "sword_iron_long": 5, "shield_oak_kite": 4, "chest_iron_brigandine": 3, "boots_iron_shod": 4, "gloves_steel_gauntlets": 3, "belt_scabbard_cross": 4, "iron_ore": 12}},
+		{RoleBlacksmith, 5, 42, world.BlacksmithRect, 0, 0, 6500, map[string]int{"sword_wooden_dojo": 6, "sword_iron_long": 5, "spear_iron_hunter": 3, "greatsword_iron_heavy": 2, "shield_oak_kite": 4, "chest_iron_brigandine": 3, "boots_iron_shod": 4, "gloves_steel_gauntlets": 3, "belt_scabbard_cross": 4, "iron_ore": 12}},
 		{RoleTannerTailor, 5, 33, world.TannerTailorRect, 0, 0, 3200, map[string]int{"tunic_crimson_duelist": 3, "tunic_ranger_moss": 4, "trousers_wool_travel": 6, "trousers_leather_scout": 4, "boots_leather_worn": 6, "chest_boar_leather": 3, "cloak_traveler_wool": 5, "cloak_wolf_hide": 4, "gloves_leather_wraps": 5, "backpack_explorer_pack": 5, "backpack_pelt_sling": 3, "wolf_pelt_intact": 6}},
 		{RoleAlchemistHealer, 4, 44, world.AlchemistRect, 0, 0, 3000, map[string]int{"coagulant_salve": 12, "potion_slime_gel": 10, "bandage_linen": 20, "crimson_bloodroot": 4}},
-		{RoleCarpenter, 3, 37, world.Rect2D{MinX: 240, MaxX: 300, MinZ: 40, MaxZ: 100}, 0, 0, 1200, map[string]int{"sword_wooden_dojo": 10, "bow_ashwood_hunter": 4, "shield_oak_kite": 4}},
+		{RoleCarpenter, 3, 37, world.CarpenterRect, 0, 0, 1200, map[string]int{"sword_wooden_dojo": 10, "bow_ashwood_hunter": 4, "shield_oak_kite": 4}},
 		{RoleMarketVendor, 14, 31, world.GrandMarketRect, 0, 0, 2600, map[string]int{"bread_village_loaf": 12, "carrot_bundle": 12, "smoked_boar_jerky": 8, "bandage_linen": 10, "cloak_traveler_wool": 3, "backpack_explorer_pack": 3}},
 		{RoleRestaurantStaff, 6, 29, world.RestaurantRect, 0, 0, 3800, map[string]int{"hearty_boar_stew": 18, "spiced_ale_mug": 30, "bread_village_loaf": 16, "smoked_boar_jerky": 10}},
 		{RoleMotelStaff, 4, 36, world.MotelRect, 0, 0, 1800, nil},
@@ -171,11 +157,11 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 		for k := 0; k < sp.count; k++ {
 			idx++
 			hh := ((idx - 1) % 48) + 1
-			home := homePosFor(hh)
+			home := world.HouseholdPos(hh)
 			wc := sp.workRect.Center()
 			wx := wc.X + sp.workOffsetX + float64((k%4)-2)*10.0
 			wz := wc.Z + sp.workOffsetZ + float64((k/4)-1)*10.0
-			work := world.Vec3{X: wx, Y: world.HeightAt(wx, wz), Z: wz}
+			work := world.Vec3{X: wx, Y: world.SurfaceHeightAt(wx, wz), Z: wz}
 
 			npcID := fmt.Sprintf("NPC_%03d_%s", idx, sp.role)
 			walletID := "WALLET_" + npcID
@@ -220,7 +206,7 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 				HomePos:     home,
 				WorkPos:     work,
 				X:           startX,
-				Y:           world.HeightAt(startX, startZ),
+				Y:           world.SurfaceHeightAt(startX, startZ),
 				Z:           startZ,
 				TargetX:     work.X,
 				TargetZ:     work.Z,
@@ -402,8 +388,8 @@ func moveResident(r *Resident, dt, speed float64, grid *world.SpatialGrid) {
 		step := math.Min(dist, speed*dt)
 		r.X += (dx / dist) * step
 		r.Z += (dz / dist) * step
-		r.Y = world.HeightAt(r.X, r.Z)
-		r.Yaw = math.Atan2(dx, dz)
+		r.Y = world.SurfaceHeightAt(r.X, r.Z)
+		r.Yaw = math.Atan2(-dx, -dz)
 		if grid != nil {
 			grid.Upsert(r.ID, world.EntityNPC, r.X, r.Z)
 		}
@@ -765,3 +751,82 @@ func (s *Society) UpdateKnightPursuit(players map[string]*world.PlayerBody, flag
 	}
 	return strikes
 }
+
+// CraftItemAtNPC crafts an item from economy.CraftCatalog at a matching Village Artisan station,
+// consuming UUIDv7 bag materials atomically and splitting the crafting fee into NPC wallet + 5% Village Treasury tax.
+func (s *Society) CraftItemAtNPC(ctx context.Context, charID, npcID, recipeID string, craftSkillLv int) (store.ItemInstance, economy.CraftRecipe, int64, error) {
+	s.mu.Lock()
+	r, ok := s.byID[npcID]
+	taxRate := s.villageTax
+	s.mu.Unlock()
+	if !ok {
+		return store.ItemInstance{}, economy.CraftRecipe{}, 0, errors.New("NPC not found")
+	}
+
+	rec, ok := economy.FindRecipe(recipeID)
+	if !ok {
+		return store.ItemInstance{}, economy.CraftRecipe{}, 0, errors.New("unknown crafting recipe")
+	}
+	if string(r.Role) != rec.Station {
+		return store.ItemInstance{}, rec, 0, fmt.Errorf("%s cannot craft %s (visit %s)", r.Name, rec.OutputName, rec.Station)
+	}
+	outTpl, ok := economy.Catalog[rec.OutputID]
+	if !ok {
+		return store.ItemInstance{}, rec, 0, errors.New("output template missing")
+	}
+
+	// Verify funds before consuming materials!
+	purseBal, err := s.store.BalanceOf(ctx, store.PurseAccountID(charID))
+	if err != nil {
+		return store.ItemInstance{}, rec, 0, err
+	}
+	if purseBal < rec.FeeCopper {
+		return store.ItemInstance{}, rec, 0, fmt.Errorf("%w: crafting fee is %d Copper", store.ErrInsufficientFunds, rec.FeeCopper)
+	}
+
+	reqs := make(map[string]int, len(rec.Inputs))
+	for _, in := range rec.Inputs {
+		reqs[in.TemplateID] += in.Qty
+	}
+	if err := s.store.ConsumeBagMaterialsAtomic(ctx, charID, reqs); err != nil {
+		return store.ItemInstance{}, rec, 0, err
+	}
+
+	if rec.FeeCopper > 0 {
+		tax := int64(math.Round(float64(rec.FeeCopper) * taxRate))
+		net := rec.FeeCopper - tax
+		txGroup := store.NewUUIDv7()
+		if net > 0 {
+			if err := s.store.TransferCopper(ctx, txGroup, store.PurseAccountID(charID), r.WalletID, net, "CRAFT_FEE", rec.RecipeID); err != nil {
+				return store.ItemInstance{}, rec, 0, err
+			}
+		}
+		if tax > 0 {
+			if err := s.store.TransferCopper(ctx, txGroup, store.PurseAccountID(charID), store.AccountVillageTreasury, tax, "TAX", rec.RecipeID); err != nil {
+				return store.ItemInstance{}, rec, 0, err
+			}
+		}
+	}
+
+	grade := 1.0 + float64(craftSkillLv)*0.005
+	it := store.ItemInstance{
+		ItemUUID:      store.NewUUIDv7(),
+		TemplateID:    outTpl.ID,
+		Name:          outTpl.Name,
+		Category:      outTpl.Category,
+		EquipSlot:     "",
+		OwnerEntityID: charID,
+		ContainerType: "PLAYER_BAG",
+		Quantity:      1,
+		Durability:    100,
+		Freshness:     100,
+		QualityGrade:  grade,
+		WeightKg:      outTpl.WeightKg,
+		CrafterID:     charID,
+	}
+	if _, err := s.store.CreateItemInstance(ctx, it); err != nil {
+		return store.ItemInstance{}, rec, 0, err
+	}
+	return it, rec, rec.FeeCopper, nil
+}
+

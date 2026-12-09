@@ -98,7 +98,7 @@ func (p *PlayerBody) StepSimulation(dt float64, in MoveInput, clk ClockSnapshot,
 			if CanCrossVillageWall(p.X, p.Z, nextX, nextZ) {
 				p.X = nextX
 				p.Z = nextZ
-				p.Y = HeightAt(p.X, p.Z)
+				p.Y = SurfaceHeightAt(p.X, p.Z)
 			}
 		}
 		p.Yaw = in.Yaw

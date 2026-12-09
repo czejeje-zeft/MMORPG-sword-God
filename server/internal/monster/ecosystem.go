@@ -320,7 +320,7 @@ func (e *Ecosystem) Tick(dt float64, players []*world.PlayerBody, clk world.Cloc
 				m.HP = m.Spec.MaxHP
 				m.X = m.HomeX
 				m.Z = m.HomeZ
-				m.Y = world.HeightAt(m.X, m.Z)
+				m.Y = world.SurfaceHeightAt(m.X, m.Z)
 				m.State = StateGrazePatrol
 				m.TargetCharID = ""
 				m.StaggerTimer = 0
@@ -463,7 +463,7 @@ func stepToward(m *Entity, tx, tz, speed, dt float64, grid *world.SpatialGrid) {
 		return
 	}
 	m.X, m.Z = world.ClampWorld(nx, nz)
-	m.Y = world.HeightAt(m.X, m.Z)
+	m.Y = world.SurfaceHeightAt(m.X, m.Z)
 	m.Yaw = math.Atan2(dx, dz)
 	if grid != nil {
 		grid.Upsert(m.ID, world.EntityMonster, m.X, m.Z)

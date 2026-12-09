@@ -77,13 +77,15 @@ type GameServer struct {
 	Combat   *combat.Engine
 	Voice    *voice.Relay
 
-	mu         sync.RWMutex
-	players    map[string]*world.PlayerBody
-	sessions   map[string]*clientSession
-	botDrivers []*botWaypoint
-	tickNum    uint64
-	lastTick   time.Duration
-	upgrader   websocket.Upgrader
+	mu              sync.RWMutex
+	players         map[string]*world.PlayerBody
+	sessions        map[string]*clientSession
+	botDrivers      []*botWaypoint
+	gatherCooldowns map[string]time.Time
+	gatherSeq       uint64
+	tickNum         uint64
+	lastTick        time.Duration
+	upgrader        websocket.Upgrader
 }
 
 // NewGameServer wires all 7 authoritative engines and seeds the 156-NPC living village & 24 monster species.
@@ -106,18 +108,19 @@ func NewGameServer(ctx context.Context, dsn string) (*GameServer, error) {
 	vRelay := voice.NewRelay()
 
 	return &GameServer{
-		Store:    st,
-		Grid:     grid,
-		Clock:    clk,
-		Society:  soc,
-		Monsters: eco,
-		Law:      lawEng,
-		Skills:   skEng,
-		Combat:   cmbEng,
-		Voice:    vRelay,
-		players:  make(map[string]*world.PlayerBody, 128),
-		sessions: make(map[string]*clientSession, 128),
-		upgrader: websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
+		Store:           st,
+		Grid:            grid,
+		Clock:           clk,
+		Society:         soc,
+		Monsters:        eco,
+		Law:             lawEng,
+		Skills:          skEng,
+		Combat:          cmbEng,
+		Voice:           vRelay,
+		players:         make(map[string]*world.PlayerBody, 128),
+		sessions:        make(map[string]*clientSession, 128),
+		gatherCooldowns: make(map[string]time.Time, 64),
+		upgrader:        websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
 	}, nil
 }
 
@@ -201,9 +204,21 @@ func (g *GameServer) StepTick(ctx context.Context, now time.Time) time.Duration 
 							"attacker_id": h.MonsterID, "target_id": p.CharID,
 							"type": "MONSTER_PARRIED", "damage": 0.0, "parried": true, "poise_broken": true,
 						}})
-						sess.sendJSON("S_SKILL_UPDATE", res)
+						combatEvents = append(combatEvents, struct {
+							sess *clientSession
+							ev   map[string]any
+						}{sess, map[string]any{"_op": "S_SKILL_UPDATE", "_payload": res}})
 					}
 					continue
+				}
+				if blocked && p.Equipment["SECONDARY_WEAPON"] != "" {
+					sRes, _ := g.Skills.AwardPractice(p.CharID, "shield_guard", 18, 15, p.Energy, false)
+					if sess != nil {
+						combatEvents = append(combatEvents, struct {
+							sess *clientSession
+							ev   map[string]any
+						}{sess, map[string]any{"_op": "S_SKILL_UPDATE", "_payload": sRes}})
+					}
 				}
 				p.HP -= finalDmg
 				if h.Bleed && !blocked {
@@ -228,7 +243,11 @@ func (g *GameServer) StepTick(ctx context.Context, now time.Time) time.Duration 
 			}
 			g.mu.Unlock()
 			for _, ce := range combatEvents {
-				ce.sess.sendJSON("S_COMBAT_EVENT", ce.ev)
+				if op, ok := ce.ev["_op"].(string); ok && op == "S_SKILL_UPDATE" {
+					ce.sess.sendJSON("S_SKILL_UPDATE", ce.ev["_payload"])
+				} else {
+					ce.sess.sendJSON("S_COMBAT_EVENT", ce.ev)
+				}
 			}
 		}
 	}
@@ -587,7 +606,7 @@ func (g *GameServer) handleGameplayWS(w http.ResponseWriter, r *http.Request) {
 				sess.sendErr("ACCOUNT_ERR", err.Error())
 				continue
 			}
-			ch, err := g.Store.CreateCharacterOnce(r.Context(), accID, strings.TrimSpace(req.Name), req.Appearance, req.InnateTrait, req.VoiceProf, 0, world.HeightAt(0, -18), -18)
+			ch, err := g.Store.CreateCharacterOnce(r.Context(), accID, strings.TrimSpace(req.Name), req.Appearance, req.InnateTrait, req.VoiceProf, 0, world.SurfaceHeightAt(0, -18), -18)
 			if err != nil {
 				sess.sendErr("CREATE_FAILED", err.Error())
 				continue
@@ -666,6 +685,16 @@ func (g *GameServer) handleGameplayWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			g.handleHarvestCorpse(r.Context(), activeCharID, sess, req.CorpseID, req.Mode)
+
+		case "C_GATHER_RESOURCE":
+			if activeCharID == "" {
+				continue
+			}
+			var req struct {
+				NodeHint string `json:"node_hint"`
+			}
+			_ = json.Unmarshal(env.Data, &req)
+			g.handleGatherResource(r.Context(), activeCharID, sess, req.NodeHint)
 
 		case "C_EQUIP_ITEM":
 			if activeCharID == "" {
@@ -838,6 +867,20 @@ func (g *GameServer) handleGameplayWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func withinAimCone(attX, attZ, dirYaw, tgtX, tgtZ, halfAngleDeg float64) bool {
+	dx := tgtX - attX
+	dz := tgtZ - attZ
+	dist := math.Hypot(dx, dz)
+	if dist < 1.6 {
+		return true
+	}
+	fx := -math.Sin(dirYaw)
+	fz := -math.Cos(dirYaw)
+	dot := (dx/dist)*fx + (dz/dist)*fz
+	cosLim := math.Cos(halfAngleDeg * math.Pi / 180.0)
+	return dot >= cosLim
+}
+
 func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess *clientSession, action, skillID string, dirYaw float64, targetHint string) {
 	now := time.Now()
 	switch action {
@@ -860,7 +903,7 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 			nx, nz := world.ClampWorld(p.X-math.Sin(dirYaw)*2.4, p.Z-math.Cos(dirYaw)*2.4)
 			if world.CanCrossVillageWall(p.X, p.Z, nx, nz) {
 				p.X, p.Z = nx, nz
-				p.Y = world.HeightAt(nx, nz)
+				p.Y = world.SurfaceHeightAt(nx, nz)
 				g.Grid.Upsert(p.CharID, world.EntityPlayer, p.X, p.Z)
 			}
 			dodgeEnergy, dodgeX, dodgeZ, okDodge = p.Energy, p.X, p.Z, true
@@ -880,11 +923,6 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 			skillID = "BASIC_SLASH"
 		}
 	}
-	spec, ok := combat.SwordSkills[skillID]
-	if !ok {
-		skillID = "BASIC_SLASH"
-		spec = combat.SwordSkills[skillID]
-	}
 
 	g.mu.RLock()
 	att := g.players[charID]
@@ -893,8 +931,20 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 		return
 	}
 	attX, attZ, attEnergy, wepDmg, attName := att.X, att.Z, att.Energy, att.WeaponDamage, att.Name
-	isWooden := att.Equipment["PRIMARY_WEAPON"] == "sword_wooden_dojo"
-	nearby := g.Grid.QueryRadius(attX, attZ, spec.ReachMeters+2.2, 0)
+	primaryWep := att.Equipment["PRIMARY_WEAPON"]
+	isWooden := primaryWep == "sword_wooden_dojo"
+	spec, activeSkill, effReach, ok := combat.ResolveWeaponSkillSpec(skillID, primaryWep)
+	if !ok {
+		skillID = "BASIC_SLASH"
+		spec, activeSkill, effReach, _ = combat.ResolveWeaponSkillSpec(skillID, primaryWep)
+	}
+
+	coneDeg := 82.0
+	if activeSkill == "bow_archery" {
+		coneDeg = 38.0
+	}
+	inDojo := world.KnightDojoRect.Contains(attX, attZ)
+	nearby := g.Grid.QueryRadius(attX, attZ, effReach+2.5, 0)
 
 	var tgtPlayer *world.PlayerBody
 	var tgtPlayerDist = 1e9
@@ -918,32 +968,44 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 				break
 			}
 		}
+		if targetHint == "" && !withinAimCone(attX, attZ, dirYaw, n.X, n.Z, coneDeg) {
+			continue
+		}
 		if n.Kind == world.EntityMonster && d < tgtMobDist {
 			tgtMobID = n.ID
 			tgtMobDist = d
 		} else if n.Kind == world.EntityPlayer && d < tgtPlayerDist {
-			if p, ok := g.players[n.ID]; ok && p.Alive && (g.Combat.ActiveDuel(charID, p.CharID) != nil || !world.IsInsideVillage(attX, attZ) || targetHint == p.CharID) {
-				tgtPlayer = p
-				tgtPlayerDist = d
+			if p, ok := g.players[n.ID]; ok && p.Alive {
+				tFlag := g.Law.FlagOf(p.CharID)
+				canHitPlayer := g.Combat.ActiveDuel(charID, p.CharID) != nil ||
+					!world.IsInsideVillage(attX, attZ) ||
+					inDojo ||
+					tFlag == store.FlagRedPlayer ||
+					tFlag == store.FlagOrangeAggressor ||
+					targetHint == p.CharID
+				if canHitPlayer {
+					tgtPlayer = p
+					tgtPlayerDist = d
+				}
 			}
 		}
 	}
 	g.mu.RUnlock()
 
 	if wepDmg <= 0 {
-		wepDmg = 12.0
+		wepDmg = 10.0
 	}
-	swLv := g.Skills.LevelOf(charID, spec.RequiredSkill)
+	swLv := g.Skills.LevelOf(charID, activeSkill)
 
-	// 1. Resolve PvP / 1v1 Dojo Duel if a player target is prioritized
+	// 1. Resolve PvP / 1v1 Dojo Duel / Bounty Strike if a player target is prioritized
 	if tgtPlayer != nil && (tgtMobID == "" || tgtPlayerDist <= tgtMobDist) {
-		inDojo := world.KnightDojoRect.Contains(attX, attZ)
 		g.mu.Lock()
-		out, err := g.Combat.ResolvePlayerStrike(att, tgtPlayer, skillID, swLv, wepDmg, isWooden || inDojo, now)
+		out, err := g.Combat.ResolvePlayerWeaponStrike(att, tgtPlayer, skillID, primaryWep, swLv, wepDmg, isWooden || inDojo, now)
 		if err == nil && out.LethalKill {
 			g.triggerPermadeathLocked(ctx, tgtPlayer, "Slain in combat by "+attName, attName, now)
 		}
-		tgtX, tgtZ, tgtCharID := tgtPlayer.X, tgtPlayer.Z, tgtPlayer.CharID
+		tgtX, tgtZ, tgtCharID, tgtEnergy := tgtPlayer.X, tgtPlayer.Z, tgtPlayer.CharID, tgtPlayer.Energy
+		tgtHasShield := tgtPlayer.Equipment["SECONDARY_WEAPON"] != ""
 		g.mu.Unlock()
 		if err != nil {
 			sess.sendErr("COMBAT_ERR", err.Error())
@@ -963,6 +1025,19 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 			tgtSess.sendJSON("S_VOICE_STATE", ch)
 		}
 
+		// Defender parry / shield XP
+		if out.Parried {
+			pRes, _ := g.Skills.AwardPractice(tgtCharID, "parry_poise", 24, 20, tgtEnergy, inDojo && isWooden)
+			if tgtSess != nil {
+				tgtSess.sendJSON("S_SKILL_UPDATE", pRes)
+			}
+		} else if out.Blocked && tgtHasShield {
+			sRes, _ := g.Skills.AwardPractice(tgtCharID, "shield_guard", 18, 20, tgtEnergy, inDojo && isWooden)
+			if tgtSess != nil {
+				tgtSess.sendJSON("S_SKILL_UPDATE", sRes)
+			}
+		}
+
 		// Witness Perception & Knight Law (if NOT wooden training & NOT yield duel)
 		if !isWooden && !inDojo && g.Combat.ActiveDuel(charID, tgtCharID) == nil && out.Hit {
 			kind := law.CrimeAssault
@@ -977,12 +1052,13 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 			}
 		}
 
-		res, _ := g.Skills.AwardPractice(charID, spec.RequiredSkill, 26, 25, attEnergy, inDojo && isWooden)
+		res, _ := g.Skills.AwardPractice(charID, activeSkill, 26, 25, attEnergy, inDojo && isWooden)
 		sess.sendJSON("S_SKILL_UPDATE", res)
 		ev := map[string]any{
 			"attacker_id": charID, "target_id": tgtCharID, "type": "PVP_STRIKE",
-			"skill_id": skillID, "damage": out.DamageDealt, "parried": out.Parried, "blocked": out.Blocked,
+			"skill_id": skillID, "weapon_skill": activeSkill, "damage": out.DamageDealt, "parried": out.Parried, "blocked": out.Blocked,
 			"poise_broken": out.PoiseBroken, "bleed": out.BleedApplied, "lethal": out.LethalKill,
+			"x": tgtX, "z": tgtZ,
 		}
 		sess.sendJSON("S_COMBAT_EVENT", ev)
 		if tgtSess != nil {
@@ -994,11 +1070,11 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 	// 2. Resolve PvE strike against Monster
 	if tgtMobID == "" {
 		// Still emit swing miss / Dojo dummy practice!
-		if world.KnightDojoRect.Contains(attX, attZ) {
-			res, _ := g.Skills.AwardPractice(charID, spec.RequiredSkill, 18, 15, attEnergy, true)
+		if inDojo {
+			res, _ := g.Skills.AwardPractice(charID, activeSkill, 18, 15, attEnergy, true)
 			sess.sendJSON("S_SKILL_UPDATE", res)
 		}
-		sess.sendJSON("S_COMBAT_EVENT", map[string]any{"attacker_id": charID, "type": "SWING", "skill_id": skillID, "damage": 0.0})
+		sess.sendJSON("S_COMBAT_EVENT", map[string]any{"attacker_id": charID, "type": "SWING", "skill_id": skillID, "weapon_skill": activeSkill, "damage": 0.0, "x": attX, "z": attZ})
 		return
 	}
 
@@ -1013,29 +1089,31 @@ func (g *GameServer) handleCombatAction(ctx context.Context, charID string, sess
 
 	staggered := g.Monsters.IsStaggered(tgtMobID)
 	g.mu.Lock()
-	_, dmg, err := g.Combat.PreparePlayerSkillStrike(att, skillID, swLv, wepDmg, staggered, now)
+	_, dmg, err := g.Combat.PreparePlayerWeaponStrike(att, skillID, primaryWep, swLv, wepDmg, staggered, now)
 	g.mu.Unlock()
 	if err != nil {
 		sess.sendErr("COMBAT_ERR", err.Error())
 		return
 	}
 
-	ignoreParry := skillID == "VORPAL_STRIKE" || skillID == "GUARD_COUNTER"
+	ignoreParry := skillID == "VORPAL_STRIKE" || skillID == "GUARD_COUNTER" || activeSkill == "bow_archery"
 	parriedByBoss, killed, corpse := g.Monsters.ApplyPlayerStrike(tgtMobID, charID, dmg, ignoreParry)
 	if parriedByBoss {
 		g.Combat.StaggerFighter(charID, 1100*time.Millisecond, now)
 		sess.sendJSON("S_COMBAT_EVENT", map[string]any{
 			"attacker_id": tgtMobID, "target_id": charID, "type": "BOSS_PARRIED",
 			"skill_id": skillID, "damage": 0.0, "parried": true, "poise_broken": true,
+			"x": mob.X, "z": mob.Z,
 		})
 		return
 	}
 
-	res, _ := g.Skills.AwardPractice(charID, spec.RequiredSkill, 22+float64(mob.Spec.Tier)*8.0, mob.Spec.Tier*18, attEnergy, false)
+	res, _ := g.Skills.AwardPractice(charID, activeSkill, 22+float64(mob.Spec.Tier)*8.0, mob.Spec.Tier*18, attEnergy, false)
 	sess.sendJSON("S_SKILL_UPDATE", res)
 	sess.sendJSON("S_COMBAT_EVENT", map[string]any{
 		"attacker_id": charID, "target_id": tgtMobID, "target_name": mob.Spec.Name,
-		"type": "PVE_STRIKE", "skill_id": skillID, "damage": dmg, "lethal": killed,
+		"type": "PVE_STRIKE", "skill_id": skillID, "weapon_skill": activeSkill, "damage": dmg, "lethal": killed,
+		"x": mob.X, "z": mob.Z,
 	})
 	if killed && corpse != nil {
 		dropNames := make([]string, 0, len(corpse.Drops))
@@ -1282,6 +1360,7 @@ func (g *GameServer) handleUseItem(ctx context.Context, charID string, sess *cli
 	if !ok {
 		return
 	}
+	var curEnergy float64
 	g.mu.Lock()
 	body := g.players[charID]
 	if body != nil && body.Alive {
@@ -1292,12 +1371,136 @@ func (g *GameServer) handleUseItem(ctx context.Context, charID string, sess *cli
 		if tpl.StopsBleed {
 			body.BleedRate = 0
 		}
+		curEnergy = body.Energy
 	}
 	g.mu.Unlock()
+	if tpl.StopsBleed {
+		skRes, _ := g.Skills.AwardPractice(charID, "first_aid", 20, 15, curEnergy, false)
+		sess.sendJSON("S_SKILL_UPDATE", skRes)
+	}
 	if body != nil {
 		sess.sendJSON("S_LOOT_NOTIFY", map[string]any{"message": fmt.Sprintf("Used %s", tpl.Name)})
 		g.sendInventoryAndSkills(ctx, sess, body)
 	}
+}
+
+func (g *GameServer) handleGatherResource(ctx context.Context, charID string, sess *clientSession, nodeHint string) {
+	now := time.Now()
+	g.mu.Lock()
+	body := g.players[charID]
+	if body == nil || !body.Alive {
+		g.mu.Unlock()
+		return
+	}
+	if nextAt, ok := g.gatherCooldowns[charID]; ok && now.Before(nextAt) {
+		rem := time.Until(nextAt).Seconds()
+		g.mu.Unlock()
+		sess.sendErr("GATHER_CD", fmt.Sprintf("Catching breath — gather ready in %.1fs", rem))
+		return
+	}
+	bx, bz, bEnergy, bTrait := body.X, body.Z, body.Energy, body.InnateTrait
+	g.gatherSeq++
+	seq := g.gatherSeq
+	g.mu.Unlock()
+
+	var itemID, skillID, verb string
+	qty := 1
+	bonusArtifact := ""
+
+	nearSanctuary := nodeHint == "HERB"
+	for _, sc := range world.HerbalSanctuaries {
+		if math.Hypot(bx-sc.X, bz-sc.Z) <= 24.0 {
+			nearSanctuary = true
+			break
+		}
+	}
+	pierCenter := world.MistyLakePierRect.Center()
+	nearPierOrRiver := nodeHint == "FISH" ||
+		world.IsOnPier(bx, bz) ||
+		math.Hypot(bx-pierCenter.X, bz-pierCenter.Z) <= 28.0 ||
+		world.BiomeAt(bx, bz) == world.BiomeEmeraldRiver ||
+		world.IsInWater(bx, bz)
+	nearQuarry := nodeHint == "MINE" ||
+		world.BiomeAt(bx, bz) == world.BiomeFoothillRuins ||
+		math.Hypot(bx-world.DungeonWarrenEntrance.X, bz-world.DungeonWarrenEntrance.Z) <= 45.0 ||
+		math.Hypot(bx-world.DungeonVaultEntrance.X, bz-world.DungeonVaultEntrance.Z) <= 45.0
+
+	switch {
+	case nearSanctuary:
+		itemID = "crimson_bloodroot"
+		skillID = "herbalism"
+		verb = "Harvested"
+		if g.Skills.LevelOf(charID, "herbalism") >= 40 || bTrait == "KEEN_EYE" {
+			qty = 2
+		}
+	case nearPierOrRiver:
+		itemID = "emerald_river_fish"
+		skillID = "fishing"
+		verb = "Caught"
+		if g.Skills.LevelOf(charID, "fishing") >= 25 && seq%8 == 0 {
+			bonusArtifact = "artifact_river_tear"
+		}
+	case nearQuarry:
+		itemID = "iron_ore"
+		skillID = "endurance"
+		verb = "Mined"
+		if math.Hypot(bx-world.DungeonVaultEntrance.X, bz-world.DungeonVaultEntrance.Z) <= 45.0 || (g.Skills.LevelOf(charID, "endurance") >= 25 && seq%5 == 0) {
+			itemID = "silver_ore"
+		}
+	default:
+		sess.sendErr("GATHER_ERR", "Move to a Herbal Sanctuary, Misty Lake Pier/River, or Foothill Quarry to gather.")
+		return
+	}
+
+	g.mu.Lock()
+	g.gatherCooldowns[charID] = now.Add(6 * time.Second)
+	g.mu.Unlock()
+
+	tpl := economy.Catalog[itemID]
+	_, err := g.Store.CreateItemInstance(ctx, store.ItemInstance{
+		ItemUUID:      store.NewUUIDv7(),
+		TemplateID:    tpl.ID,
+		Name:          tpl.Name,
+		Category:      tpl.Category,
+		OwnerEntityID: charID,
+		ContainerType: "PLAYER_BAG",
+		Quantity:      qty,
+		Durability:    100,
+		Freshness:     100,
+		QualityGrade:  1.0,
+		WeightKg:      tpl.WeightKg,
+		CrafterID:     "GATHER_" + charID,
+	})
+	if err != nil {
+		sess.sendErr("GATHER_ERR", err.Error())
+		return
+	}
+
+	msg := fmt.Sprintf("%s %dx %s!", verb, qty, tpl.Name)
+	if bonusArtifact != "" {
+		if artTpl, ok := economy.Catalog[bonusArtifact]; ok {
+			_, _ = g.Store.CreateItemInstance(ctx, store.ItemInstance{
+				ItemUUID:      store.NewUUIDv7(),
+				TemplateID:    artTpl.ID,
+				Name:          artTpl.Name,
+				Category:      artTpl.Category,
+				OwnerEntityID: charID,
+				ContainerType: "PLAYER_BAG",
+				Quantity:      1,
+				Durability:    100,
+				Freshness:     100,
+				QualityGrade:  1.15,
+				WeightKg:      artTpl.WeightKg,
+				CrafterID:     "RELIC_LAKE",
+			})
+			msg += " + RARE ARTIFACT: " + artTpl.Name + "!"
+		}
+	}
+
+	skRes, _ := g.Skills.AwardPractice(charID, skillID, 28, 20, bEnergy, false)
+	sess.sendJSON("S_SKILL_UPDATE", skRes)
+	sess.sendJSON("S_LOOT_NOTIFY", map[string]any{"message": msg})
+	g.sendInventoryAndSkills(ctx, sess, body)
 }
 
 func (g *GameServer) handleInteractNPC(ctx context.Context, charID string, sess *clientSession, npcID, action string, payload map[string]any) {
@@ -1311,7 +1514,7 @@ func (g *GameServer) handleInteractNPC(ctx context.Context, charID string, sess 
 	g.mu.RUnlock()
 	flag := g.Law.FlagOf(charID)
 
-	// Landmarks: Bounty Board & Hall of the Fallen
+	// Landmarks: Bounty Board, Hall of the Fallen, Motel Desk & Fallback Stations
 	if npcID == "HALL_OF_FALLEN" {
 		fallen, _ := g.Store.ListFallen(ctx, 25)
 		sess.sendJSON("S_ECON_MENU", map[string]any{
@@ -1331,6 +1534,15 @@ func (g *GameServer) handleInteractNPC(ctx context.Context, charID string, sess 
 			"npc_id": "MOTEL_DESK", "npc_name": "Traveler's Rest Motel Desk", "shop_type": "MOTEL", "rooms": rooms,
 		})
 		return
+	}
+	if npcID == "RESTAURANT_TERRACE" {
+		if staff := g.Society.ByRole(npc.RoleRestaurantStaff); len(staff) > 0 {
+			npcID = staff[0].ID
+		}
+	} else if npcID == "DOJO_YARD" {
+		if drills := g.Society.ByRole(npc.RoleDrillInstructor); len(drills) > 0 {
+			npcID = drills[0].ID
+		}
 	}
 
 	if flag == store.FlagRedPlayer {
@@ -1352,6 +1564,7 @@ func (g *GameServer) handleInteractNPC(ctx context.Context, charID string, sess 
 			"shop_type":         string(res.Role),
 			"npc_wallet_copper": wallet,
 			"items":             items,
+			"recipes":           economy.RecipesForStation(string(res.Role)),
 			"carried_corpse":    carriedID,
 		}
 		if res.Role == npc.RoleMotelStaff {
@@ -1394,6 +1607,22 @@ func (g *GameServer) handleInteractNPC(ctx context.Context, charID string, sess 
 			return
 		}
 		sess.sendJSON("S_LOOT_NOTIFY", map[string]any{"message": fmt.Sprintf("Bought %s for %d Copper", bought.Name, paid)})
+		g.sendInventoryAndSkills(ctx, sess, body)
+
+	case "CRAFT":
+		recipeID, _ := payload["recipe_id"].(string)
+		recPreview, _ := economy.FindRecipe(recipeID)
+		craftLv := g.Skills.LevelOf(charID, recPreview.SkillID)
+		crafted, rec, feePaid, err := g.Society.CraftItemAtNPC(ctx, charID, npcID, recipeID, craftLv)
+		if err != nil {
+			sess.sendErr("CRAFT_ERR", err.Error())
+			return
+		}
+		skRes, _ := g.Skills.AwardPractice(charID, rec.SkillID, 32, 22, bEnergy, false)
+		sess.sendJSON("S_SKILL_UPDATE", skRes)
+		sess.sendJSON("S_LOOT_NOTIFY", map[string]any{
+			"message": fmt.Sprintf("Crafted %s (Grade %.2fx) for %d Copper!", crafted.Name, crafted.QualityGrade, feePaid),
+		})
 		g.sendInventoryAndSkills(ctx, sess, body)
 
 	case "SELL_ITEM":

@@ -19,12 +19,13 @@ def ref_height(x: float, z: float) -> float:
     fine = math.sin(x * 0.025) * 0.45 + math.cos(z * 0.023) * 0.45
     north_ridge = smoothstep(650.0, 1650.0, z) * 26.0
     east_quarry = smoothstep(650.0, 1600.0, x) * 14.0
+    hill_val = max(2.2, 5.2 + macro * 0.45 + mid * 0.65 + fine + north_ridge + east_quarry)
     river_center_x = -880.0 + math.sin(z * 0.0032) * 110.0
     river_dist = abs(x - river_center_x)
-    river_carve = (1.0 - smoothstep(14.0, 68.0, river_dist)) * 5.2
+    river_carve = (1.0 - smoothstep(14.0, 68.0, river_dist)) * (hill_val + 4.5)
     lake_dist = math.hypot(x + 980.0, z + 120.0)
-    lake_carve = (1.0 - smoothstep(95.0, 210.0, lake_dist)) * 6.5
-    wild_y = 2.0 + macro + mid + fine + north_ridge + east_quarry - river_carve - lake_carve
+    lake_carve = (1.0 - smoothstep(95.0, 210.0, lake_dist)) * (hill_val + 5.2)
+    wild_y = hill_val - max(river_carve, lake_carve)
     village_y = 2.0 + math.sin(x * 0.004) * 0.25 + math.cos(z * 0.004) * 0.25
     return village_y * (1.0 - village_blend) + wild_y * village_blend
 
@@ -45,16 +46,40 @@ def main() -> int:
             print(f"PARITY MISMATCH: constant {c} missing in Go or GDScript heightmap!")
             return 1
 
-    samples = [
-        (0.0, 0.0), (250.0, -150.0), (0.0, -620.0),
-        (-980.0, -120.0), (1380.0, -1220.0), (-1340.0, 1290.0), (1260.0, 1410.0),
+    water_level = -1.2
+    dry_landmarks = [
+        ("Desa Pemula Center", 0.0, 0.0),
+        ("Boar Meadows", -300.0, -900.0),
+        ("West Bridge West Shore", -1110.0, 0.0),
+        ("West Bridge East Shore", -800.0, 0.0),
+        ("South Bridge West Shore", -1060.0, -460.0),
+        ("South Bridge East Shore", -910.0, -460.0),
+        ("Misty Lake Pier Shore", -796.0, -120.0),
+        ("Goblin Warren", 1380.0, -1220.0),
+        ("Sunken Crypt", -1340.0, 1290.0),
+        ("Obsidian Vault", 1260.0, 1410.0),
+        ("SW Sanctuary", -1280.0, -1160.0),
+        ("North Twilight Glade", -920.0, 1380.0),
+        ("NE Waterfall Alcove", 980.0, 1290.0),
+        ("West Ancient Hollow", -1450.0, 420.0),
     ]
-    for x, z in samples:
+    for label, x, z in dry_landmarks:
         y = ref_height(x, z)
-        if math.isnan(y) or math.isinf(y):
-            print(f"INVALID HEIGHT at ({x}, {z}): {y}")
+        if math.isnan(y) or math.isinf(y) or y < water_level:
+            print(f"DRY LANDMARK FLOODED: {label} ({x}, {z}) = {y:.2f}m < {water_level}m")
             return 1
-    print(f"OK: Heightmap parity verified across {len(required_constants)} shared coefficients & {len(samples)} landmarks.")
+
+    submerged_landmarks = [
+        ("Emerald River Center", -880.0, 0.0),
+        ("Misty Lake Center", -980.0, -120.0),
+    ]
+    for label, x, z in submerged_landmarks:
+        y = ref_height(x, z)
+        if math.isnan(y) or math.isinf(y) or y >= water_level:
+            print(f"WATERBODY TOO HIGH: {label} ({x}, {z}) = {y:.2f}m >= {water_level}m")
+            return 1
+
+    print(f"OK: Heightmap parity & shore elevations verified ({len(required_constants)} constants, {len(dry_landmarks)} dry landmarks, {len(submerged_landmarks)} submerged waters).")
     return 0
 
 

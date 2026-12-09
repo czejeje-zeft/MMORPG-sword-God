@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/czejeje-zeft/MMORPG-sword-God/server/internal/economy"
 	"github.com/czejeje-zeft/MMORPG-sword-God/server/internal/world"
 )
 
@@ -34,6 +35,34 @@ var SwordSkills = map[string]SwordSkillSpec{
 	"VORPAL_STRIKE":  {ID: "VORPAL_STRIKE", Name: "Vorpal Strike", RequiredSkill: "one_handed_sword", RequiredLevel: 60, StaminaCost: 38, DamageMult: 2.55, PoiseDamage: 72, ReachMeters: 4.8, BleedChance: 0.50, CooldownSec: 9.0},
 }
 
+// ResolveWeaponSkillSpec maps an equipped weapon template + requested skill onto its authoritative skill discipline and effective reach.
+func ResolveWeaponSkillSpec(skillID, weaponTemplateID string) (spec SwordSkillSpec, activeSkill string, effReach float64, ok bool) {
+	spec, ok = SwordSkills[skillID]
+	if !ok {
+		return spec, "", 0, false
+	}
+	wepSkill, wepReach := economy.WeaponSkillAndReach(weaponTemplateID)
+	activeSkill = spec.RequiredSkill
+	if skillID != "GUARD_COUNTER" {
+		activeSkill = wepSkill
+	}
+	effReach = spec.ReachMeters
+	if wepSkill == "bow_archery" {
+		if wepReach > effReach {
+			effReach = wepReach
+		}
+	} else if wepSkill == "unarmed" {
+		if skillID == "BASIC_SLASH" || skillID == "HEAVY_CLEAVE" {
+			effReach = wepReach
+		}
+	} else if wepReach > effReach {
+		effReach = wepReach
+	}
+	spec.RequiredSkill = activeSkill
+	spec.ReachMeters = effReach
+	return spec, activeSkill, effReach, true
+}
+
 // DuelMode governs official 1v1 Combat Challenges.
 type DuelMode string
 
@@ -60,17 +89,17 @@ type FighterState struct {
 
 // StrikeOutcome is returned to the server broadcast and permadeath/law pipelines.
 type StrikeOutcome struct {
-	Hit           bool    `json:"hit"`
-	Parried       bool    `json:"parried"`
-	Blocked       bool    `json:"blocked"`
-	PoiseBroken   bool    `json:"poise_broken"`
-	DamageDealt   float64 `json:"damage_dealt"`
-	BleedApplied  bool    `json:"bleed_applied"`
-	NonLethalYield bool   `json:"non_lethal_yield"`
-	LethalKill    bool    `json:"lethal_kill"`
+	Hit            bool    `json:"hit"`
+	Parried        bool    `json:"parried"`
+	Blocked        bool    `json:"blocked"`
+	PoiseBroken    bool    `json:"poise_broken"`
+	DamageDealt    float64 `json:"damage_dealt"`
+	BleedApplied   bool    `json:"bleed_applied"`
+	NonLethalYield bool    `json:"non_lethal_yield"`
+	LethalKill     bool    `json:"lethal_kill"`
 }
 
-// Engine resolves server-authoritative melee hits, 180ms Active Parries, Poise Break,
+// Engine resolves server-authoritative melee/ranged hits, 180ms Active Parries, Poise Break,
 // Wooden-Weapon Non-Lethal Dojo Sparring, and 1v1 Duel challenges.
 type Engine struct {
 	mu       sync.RWMutex
@@ -172,12 +201,19 @@ func (e *Engine) ComputeIncomingDamage(defender *world.PlayerBody, rawDamage flo
 
 // PreparePlayerSkillStrike validates stamina, stagger, and skill mastery for PvE strikes against monsters.
 func (e *Engine) PreparePlayerSkillStrike(attacker *world.PlayerBody, skillID string, attackerSkillLevel int, weaponBaseDamage float64, monsterStaggered bool, now time.Time) (spec SwordSkillSpec, dmg float64, err error) {
-	spec, ok := SwordSkills[skillID]
+	spec, dmg, err = e.PreparePlayerWeaponStrike(attacker, skillID, "", attackerSkillLevel, weaponBaseDamage, monsterStaggered, now)
+	return spec, dmg, err
+}
+
+// PreparePlayerWeaponStrike validates stamina, stagger, and weapon-class mastery for PvE strikes (including 18m Bows, Spears, 2H Greatswords, Daggers & Unarmed).
+func (e *Engine) PreparePlayerWeaponStrike(attacker *world.PlayerBody, skillID, weaponTemplateID string, attackerSkillLevel int, weaponBaseDamage float64, monsterStaggered bool, now time.Time) (spec SwordSkillSpec, dmg float64, err error) {
+	resolved, _, _, ok := ResolveWeaponSkillSpec(skillID, weaponTemplateID)
 	if !ok {
 		return spec, 0, errors.New("unknown sword skill: " + skillID)
 	}
+	spec = resolved
 	if attackerSkillLevel < spec.RequiredLevel {
-		return spec, 0, errors.New("insufficient mastery level for sword skill")
+		return spec, 0, errors.New("insufficient mastery level for weapon skill")
 	}
 	if !attacker.Alive {
 		return spec, 0, errors.New("combatant is dead")
@@ -198,7 +234,7 @@ func (e *Engine) PreparePlayerSkillStrike(attacker *world.PlayerBody, skillID st
 	attacker.Stamina -= stamCost
 
 	if weaponBaseDamage <= 0 {
-		weaponBaseDamage = 12.0
+		weaponBaseDamage = 10.0
 	}
 	dmg = weaponBaseDamage * spec.DamageMult * (1.0 + float64(attackerSkillLevel)*0.0085)
 	if monsterStaggered {
@@ -214,11 +250,7 @@ func (e *Engine) StaggerFighter(charID string, dur time.Duration, now time.Time)
 	e.fighterLocked(charID).StaggerUntil = now.Add(dur)
 }
 
-// ResolvePlayerStrike executes an authoritative melee/Sword-Skill strike from attacker onto defender.
-// Honors:
-//   - 180ms Active Parry window -> 0 damage + 1.1s Poise Break stagger on attacker!
-//   - Non-lethal Wooden Training Weapons & Yield Duels -> HP floors safely at 1 (or 15% for Steel Yield), ZERO permadeath!
-//   - Lethal combat -> reaching 0 HP returns LethalKill=true for atomic Permadeath!
+// ResolvePlayerStrike executes an authoritative melee/Sword-Skill strike (backwards-compatible helper).
 func (e *Engine) ResolvePlayerStrike(
 	attacker, defender *world.PlayerBody,
 	skillID string,
@@ -227,12 +259,30 @@ func (e *Engine) ResolvePlayerStrike(
 	isWoodenTrainingWeapon bool,
 	now time.Time,
 ) (StrikeOutcome, error) {
-	spec, ok := SwordSkills[skillID]
+	return e.ResolvePlayerWeaponStrike(attacker, defender, skillID, "", attackerSkillLevel, weaponBaseDamage, isWoodenTrainingWeapon, now)
+}
+
+// ResolvePlayerWeaponStrike executes an authoritative melee/ranged/Sword-Skill strike from attacker onto defender.
+// Honors:
+//   - Weapon-class reach (`18m` for bows, `3.4-3.6m` spears, `3.0-3.2m` greatswords, `2.2m` daggers, `2.0m` unarmed)
+//   - 180ms Active Parry window -> 0 damage + 1.1s Poise Break stagger on attacker!
+//   - Non-lethal Wooden Training Weapons & Yield Duels -> HP floors safely at 1 (or 15% for Steel Yield), ZERO permadeath!
+//   - Lethal combat -> reaching 0 HP returns LethalKill=true for atomic Permadeath!
+func (e *Engine) ResolvePlayerWeaponStrike(
+	attacker, defender *world.PlayerBody,
+	skillID string,
+	weaponTemplateID string,
+	attackerSkillLevel int,
+	weaponBaseDamage float64,
+	isWoodenTrainingWeapon bool,
+	now time.Time,
+) (StrikeOutcome, error) {
+	spec, _, _, ok := ResolveWeaponSkillSpec(skillID, weaponTemplateID)
 	if !ok {
 		return StrikeOutcome{}, errors.New("unknown sword skill: " + skillID)
 	}
 	if attackerSkillLevel < spec.RequiredLevel {
-		return StrikeOutcome{}, errors.New("insufficient mastery level for sword skill")
+		return StrikeOutcome{}, errors.New("insufficient mastery level for weapon skill")
 	}
 	if !attacker.Alive || !defender.Alive {
 		return StrikeOutcome{}, errors.New("combatant is dead")

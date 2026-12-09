@@ -105,3 +105,64 @@ func Test100BotSpatialMovementTickPerformance(t *testing.T) {
 		t.Fatal("expected spatial neighbors within 120m")
 	}
 }
+
+func TestSurfaceHeightBridgesPierHouseholdPosAndZeroVillageOverlap(t *testing.T) {
+	if !IsOnBridge(-900, 0) || IsInWater(-900, 0) || SurfaceHeightAt(-900, 0) <= WaterLevelMeters {
+		t.Fatalf("expected West Bridge deck (-900,0) dry and above water: onBridge=%v inWater=%v surf=%.2f", IsOnBridge(-900, 0), IsInWater(-900, 0), SurfaceHeightAt(-900, 0))
+	}
+	if !IsOnPier(-820, -120) || IsInWater(-820, -120) || SurfaceHeightAt(-820, -120) <= WaterLevelMeters {
+		t.Fatalf("expected Misty Lake Pier (-820,-120) dry and above water: onPier=%v inWater=%v surf=%.2f", IsOnPier(-820, -120), IsInWater(-820, -120), SurfaceHeightAt(-820, -120))
+	}
+
+	dryPoints := []struct {
+		name string
+		x, z float64
+	}{
+		{"WestBridgeWestEnd", RiverBridgeWestRoad.MinX, 0},
+		{"WestBridgeEastEnd", RiverBridgeWestRoad.MaxX, 0},
+		{"SouthBridgeWestEnd", RiverBridgeSouth.MinX, -460},
+		{"SouthBridgeEastEnd", RiverBridgeSouth.MaxX, -460},
+		{"PierEastShore", MistyLakePierRect.MaxX, -120},
+		{"BoarMeadows", -300, -900},
+		{"DungeonCatacomb", DungeonCatacombEntrance.X, DungeonCatacombEntrance.Z},
+		{"DungeonWarren", DungeonWarrenEntrance.X, DungeonWarrenEntrance.Z},
+		{"DungeonVault", DungeonVaultEntrance.X, DungeonVaultEntrance.Z},
+	}
+	for i, sc := range HerbalSanctuaries {
+		dryPoints = append(dryPoints, struct {
+			name string
+			x, z float64
+		}{name: "Sanctuary_" + string(rune('1'+i)), x: sc.X, z: sc.Z})
+	}
+	for _, pt := range dryPoints {
+		if h := HeightAt(pt.x, pt.z); h < WaterLevelMeters {
+			t.Fatalf("expected dry terrain at %s (%.1f, %.1f), got %.2fm < %.2fm", pt.name, pt.x, pt.z, h, WaterLevelMeters)
+		}
+	}
+
+	// Ensure village buildings have no bounding-box overlaps with each other.
+	allDistricts := append(append([]Rect2D{}, VillageBuildings...), GrandMarketRect)
+	for i := 0; i < len(allDistricts); i++ {
+		for j := i + 1; j < len(allDistricts); j++ {
+			a, b := allDistricts[i], allDistricts[j]
+			overlapX := a.MinX < b.MaxX && a.MaxX > b.MinX
+			overlapZ := a.MinZ < b.MaxZ && a.MaxZ > b.MinZ
+			if overlapX && overlapZ {
+				t.Fatalf("village districts %s and %s overlap!", a.ID, b.ID)
+			}
+		}
+	}
+
+	// Ensure all 48 family homes sit cleanly outside village buildings & market.
+	for hh := 1; hh <= 48; hh++ {
+		pos := HouseholdPos(hh)
+		if !IsInsideVillage(pos.X, pos.Z) {
+			t.Fatalf("household %d out of village bounds: %+v", hh, pos)
+		}
+		for _, r := range allDistricts {
+			if r.Contains(pos.X, pos.Z) {
+				t.Fatalf("household %d at (%.1f, %.1f) overlaps district %s", hh, pos.X, pos.Z, r.ID)
+			}
+		}
+	}
+}

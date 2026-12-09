@@ -127,7 +127,7 @@ func (g *GameServer) SeedAdventurerBots(ctx context.Context, count int) error {
 			return err
 		}
 		if !ok {
-			spawnY := world.HeightAt(p.Anchor.X, p.Anchor.Z)
+			spawnY := world.SurfaceHeightAt(p.Anchor.X, p.Anchor.Z)
 			ch, err = g.Store.CreateCharacterOnce(ctx, accID, cname, p.Appearance, p.Trait, "voice_a", p.Anchor.X, spawnY, p.Anchor.Z)
 			if err != nil {
 				return err
@@ -188,8 +188,8 @@ func (g *GameServer) stepBotsLocked(dt float64) {
 		dz := nz - body.Z
 		body.X = nx
 		body.Z = nz
-		body.Y = world.HeightAt(nx, nz)
-		body.Yaw = math.Atan2(dx, dz)
+		body.Y = world.SurfaceHeightAt(nx, nz)
+		body.Yaw = math.Atan2(-dx, -dz)
 		// Keep AI bots nourished during long server uptimes so they continue patrolling smoothly.
 		if body.Hunger < 40 {
 			body.Hunger = 85
