@@ -54,10 +54,10 @@ flowchart TB
 | **Blacksmith Forge Pavilion** | `(-24, -20)` | `4.0m` | Weapon Upgrade Anvil (+1..+10), Gear Crafting, Smelter Glow |
 | **Potion & Relic Shop** | `(26, 20)` | `4.0m` | Potions, Teleport Crystals, Sell Loot |
 | **East Starter Bridge** | `(59, 0)` | `4.0m` | Stone arch bridge crossing the river toward Starter Meadows |
-| **South River Bridge** | `(-19, 72)` | `3.6m` | Stone crossing connecting Town South Gate to Ruins & Lake |
+| **South River Bridge** | `(-19.4, 72)` | `3.4m–4.25m` | Stone crossing connecting Town South Gate to Ruins & Lake |
 | **Emerald Meadows** | `(130, 10)` | `4.0m–9.0m` | Gentle rolling grass hills, wildflowers, Lv 1–4 Mobs |
 | **Whispering Forest & Spirit Shrine** | `(-145, -15)` | `5.0m–14.0m` | Dense pines & oaks, Ancient Shrine Waystone, Lv 5–9 + Mini-Boss |
-| **Crystal Lake & Watermill** | `(-95, 120)` / `(-32, 88)` | `-2.5m` (Water at `0.2m`) | Fishing dock, rowboat, central lake island, rotating waterwheel |
+| **Crystal Lake & Watermill** | `(-95, 120)` / `(-32, 88)` | `-2.75m` (Water at `0.2m`) | Fishing dock, rowboat, central lake island, rotating waterwheel |
 | **Northern Waterfall Cliff** | `(88, -148)` | `18.0m` -> `0.2m` | Animated waterfall sheet + mist particles feeding the river |
 | **Sunken Ruins** | `(80, 145)` | `2.5m–8.0m` | Fallen columns, rune pedestals, Frost Sentinel Mini-Boss |
 | **Obsidian Highlands** | `(-20, -135)` | `12.0m–22.0m` | Dark basalt cliffs, volcanic fissures, Lv 14–18 Mobs |
@@ -73,38 +73,38 @@ To guarantee **zero floating houses, zero sunken bridges, and seamless river flo
    - Gentle rolling hills using deterministic 2D Simplex/Value noise $H_{base}(x, z) \in [2.5, 12.0]$m.
 2. **Biome Elevation Modifiers**:
    - **Northern Highlands Ridge** ($z < -85$): Smoothstep ramp lifting terrain up to $+18$m toward the Grand Citadel plateau at `(0, -205)` (flattened to `20.0m` inside radius `34m`).
-   - **Town Plateau** ($r = \sqrt{x^2 + z^2} < 54$m): Smooth Hermite blend (`smoothstep(45, 54, r)`) forcing exact flat elevation `4.0m` inside `r <= 45m`, leaving the river at `X = 59` completely outside town walls!
+   - **Town Plateau** ($r = \sqrt{x^2 + z^2} < 54$m): Smooth Hermite blend (`smoothstep(45, 56, r)`) forcing exact flat elevation `4.0m` inside `r <= 45m`, leaving the river at `X = 59` completely outside town walls!
 3. **River Channel & Crystal Lake Carving**:
-   - **River Centerline**: Smooth quadratic curve $x_{river}(z) = 59 - 0.7965 z - 0.004057 z^2$ (plus gentle meander $\sin(z \cdot 0.03) \cdot 3.0$) passing from Waterfall `(88, -148)` through East Bridge `(59, 0)` and South Bridge `(-19, 72)` into Crystal Lake `(-95, 120)`.
-   - Distance $d_{river}(x, z)$ carves a smooth U-shaped riverbed down to `Y = -1.4m` (width ~14m).
-   - **Crystal Lake Basin**: Centered at `(-95, 120)`, radius ~58m (with an irregular natural shoreline noise offset and a small **Central Shrine Island** rising back up to `Y = 2.6m`!). Basin depth reaches `Y = -2.8m`.
-   - **Global Water Plane**: Rendered cleanly at `Y = 0.2m` with animated normal-wave vertex ripples, translucent depth coloring, and shore foam ring where `0.0 < (0.2 - terrainY) < 0.6`.
+   - **River Centerline**: Smooth quadratic curve $x_{river}(z) = 59 - 0.7965 z - 0.004057 z^2$ (plus gentle meander $\sin(z \cdot 0.045) \cdot 3.0$ fading smoothly near bridges) passing from Waterfall `(88, -148)` through East Bridge `(59, 0)` and South Bridge `(-19.4, 72)` into Crystal Lake `(-95, 120)`.
+   - Distance $d_{river}(x, z)$ carves a smooth U-shaped riverbed down to `Y = -1.45m` (width ~14m).
+   - **Crystal Lake Basin**: Centered at `(-95, 120)`, radius ~56m (with an irregular natural shoreline noise offset and a small **Central Shrine Island** rising back up to `Y = 2.8m`!). Basin depth reaches `Y = -2.75m`.
+   - **Global Water Plane**: Rendered cleanly at `Y = 0.2m` spanning `410m × 410m` (`X ∈ [-225, 185]`, `Z ∈ [-190, 220]`) to cover the entire river and Crystal Lake south shore, driven by a GPU vertex wave shader.
    - **Swimming Transition**: When player feet dip below `Y = -0.55m`, player smoothly transitions from walking/wading to **Swimming Mode** (horizontal stroke animation, water splash ripples).
 
 ---
 
 ## 4. Houses, Town Architecture & Enterable Interiors
 
-The user explicitly requested **"houses, forrest, lake, river etc."**. We will craft **12 distinct architectural structures** across the world so it feels like a genuine RPG settlement + countryside:
+The user explicitly requested **"houses, forrest, lake, river etc."**. We craft **12 distinct architectural structures** across the world so it feels like a genuine RPG settlement + countryside:
 
 ### Town & Countryside Buildings (12 Total)
 1. **Player's House (`(-28, 22)`) — FULLY ENTERABLE**:
    - *Design*: Two-story Aincrad medieval cottage (stone foundation, timber-framed cream plaster walls, pitched crimson-slate roof, chimney, porch lanterns, window shutters).
-   - *Interior Room (10m × 10m)*: Built from segmented wall colliders leaving a real **2.4m wide open doorway**! Inside: wooden floorboards, warm hearth fireplace, Player Bed (`[F] Rest & Save`), Oak Storage Chest (`[F] Stash`), Full-Length Wardrobe Mirror (`[F] Open Avatar Studio`), Weapon Display Rack showing your highest-tier collected weapon!
+   - *Interior Room (10m × 10m)*: Built from segmented wall colliders leaving a real **2.8m wide open doorway**! Inside: wooden floorboards, warm hearth fireplace, Player Bed (`[F] Rest & Save`), Oak Storage Chest (`[F] Stash`), Full-Length Wardrobe Mirror (`[F] Open Avatar Studio`), Trophy Weapon Wall showing your highest-tier collected weapon!
 2. **Adventurer Guild Tavern (`(24, -18)`) — FULLY ENTERABLE**:
-   - *Design*: Large timber lodge with outdoor noticeboard, hanging mug sign, warm interior tables, tavern counter, Guild Master NPC, and seated AI adventurers!
+   - *Design*: Large timber lodge with outdoor noticeboard, warm interior tables, tavern counter, and Guild Commander NPC!
 3. **Lisbeth's Blacksmith Forge (`(-24, -20)`) — OPEN-AIR ENTERABLE PAVILION**:
-   - *Design*: Stone hearth with glowing embers, chimney smoke particles, wooden awning, glowing anvil, weapon display racks.
+   - *Design*: Stone hearth with glowing embers, wooden awning, glowing anvil, and Blacksmith Lisbeth NPC.
 4. **Alchemist & Merchant Shop (`(26, 20)`)**:
-   - Half-timbered shopfront with colorful market canopy, potion crates, merchant NPC outside/under awning.
+   - Half-timbered shopfront with colorful market canopy, potion crates, and Merchant Agil standing at the market stall.
 5–8. **4 Town Citizen Cottages & Inn Rowhouses**:
-   - Placed along the cobblestone ring road with varied roof colors (terracotta, slate blue, forest moss), flower boxes, wooden barrels, and warm lit windows at night.
+   - Placed along the cobblestone ring road with varied roof colors (terracotta, slate blue, forest moss) and warm lit windows at night.
 9. **Town Watchtowers & Cardinal Gates (North, East, West, South)**:
    - Stone fortified archways marking the boundary of the **Safe Zone** with glowing cyan boundary pylons!
 10. **Riverside Watermill House (`(-32, 88)`)**:
-    - Countryside wooden cottage situated on the east bank of the river with its **rotating 3D Waterwheel** dipping directly into the river edge (`X ≈ -42`)!
+    - Countryside wooden cottage situated on the east bank of the river with a stone riverbank foundation plinth and its **rotating 3D Waterwheel** dipping directly into the river edge (`X ≈ -36.3`)!
 11. **Lake Fishing Pier & Boathouse (`(-52, 112)`)**:
-    - Plank jetty jutting over Crystal Lake with tied wooden rowboat and lantern post.
+    - Walkable plank jetty (`Y = 1.02m`) jutting over Crystal Lake with tied wooden rowboat and lantern post.
 12. **Forest Ranger Outpost & Ruins Keep (`(-115, -45)` & `(80, 145)`)**:
     - Wooden lookout cabin on stilts in the forest + ancient stone pavilion in the Sunken Ruins.
 
@@ -113,8 +113,8 @@ The user explicitly requested **"houses, forrest, lake, river etc."**. We will c
 ## 5. Foliage, Rocks, & Natural Props (Instanced for 60 FPS)
 
 All repeating nature assets use `THREE.InstancedMesh` so rendering a lush, living open world stays blazingly fast:
-- **Pine Trees** (3-tiered stylized cones + bark trunk): ~350 instances in Whispering Forest & Northern slopes.
-- **Broadleaf Oaks & Spirit Trees** (lush layered canopy spheres + forked trunk): ~200 instances in Meadows, Town gardens, and Forest Shrine.
-- **Grass Blades & Wildflower Clusters**: ~1,800 instanced crossed-quad tufts in Meadows/Forest (automatically skipped on roads, town stone, riverbed, and steep rocks!).
-- **Boulders & Highland Basalt Spires**: ~220 instanced faceted rocks scaled/rotated deterministically.
-- **Stone Road Cobbles & Wooden Fences / Lantern Posts**: Placed along road splines connecting Town → East Bridge → Meadows, Town → Forest, and Town → Citadel!
+- **Pine Trees** (2-tiered stylized cones + bark trunk): up to `360` instances in Whispering Forest & Northern slopes.
+- **Broadleaf Oaks & Spirit Trees** (lush layered canopies + trunk): up to `210` instances in Meadows, Town gardens, and Forest Shrine.
+- **3-Blade Grass Clusters**: up to `1,600` instanced multi-blade tufts in Meadows/Forest (automatically excluded from roads, town stone, water, Waystones, Floor Seals, and World Chests!).
+- **Boulders & Highland Basalt Spires**: up to `220` instanced faceted rocks scaled/rotated deterministically.
+- **Stone Road Cobbles & Lantern Posts**: `16` instanced lantern posts along plazas, bridges, pier, and Citadel road!

@@ -9,7 +9,7 @@ Every monster species features a distinct **procedural 3D articulated model**, d
 | :-: | :--- | :-: | :-: | :--- | :--- |
 | **1** | **Frenzy Boar** | 1 | 70 | Neutral->Aggressive on sight; glows red & charges straight line | *Boar Meat, Tusk, Annealed Iron Blade (Uncommon)* |
 | **2** | **Meadow Dire Wolf** | 2 | 95 | Fast hunter; circles slightly then lunges with bite | *Wolf Pelt, Fang, Windstrider Feather (Artifact - Rare)* |
-| **3** | **Horned Meadow Stag** | 3 | 125 | Neutral until attacked; high-knockback antler sweep | *Stag Horn, Leather, Ranger Shortbow-Blade* |
+| **3** | **Horned Meadow Stag** | 3 | 135 | Neutral until attacked; high-knockback antler sweep | *Boar Meat, Steel Foil (Rapier)* |
 | **4** | **Little Nepenthes** | 3 | 110 | Stationary ambush plant; releases radial poison spore ring | *Nepenthes Nectar, Forest Spirit Core (Artifact)* |
 | **5** | **Goblin Scavenger** | 4 | 140 | Humanoid with club; darts in, dodges back briefly at <25% HP | *Col Pouch, Goblin Dirk, Iron Kite Shield* |
 
@@ -62,7 +62,7 @@ stateDiagram-v2
     ExecuteStrike --> Chase: "Apply DMG unless Player Dodged or Parried"
     TelegraphWindup --> Staggered: "Hit by Player Timed Parry! (2.2s stun + 1.5x DMG taken)"
     Staggered --> Chase: "Recovery"
-    Chase --> LeashReturn: "Distance from homeSpawn > 42m OR Target enters Safe Zone"
+    Chase --> LeashReturn: "Distance from homeSpawn > 42m OR Target/Mob enters Safe Zone"
     AlertAggro --> LeashReturn: "Target leaves range"
     LeashReturn --> IdlePatrol: "Reached home & HP regenerated"
     Chase --> Dead: "HP <= 0"
@@ -77,11 +77,11 @@ stateDiagram-v2
 Players wield **7 Ergonomic Combat Skills** mapped around `WASD` (`Q, E, R, 1, 2, 3` + Ultimate `X`/`4`) whose names, damage curves, and trail VFX adapt to your equipped weapon class and Dual-Wield stance:
 - **`[Q]` Fast Gap-Closer Lunge**: *Sonic Leap* / *Linear* (Rapier) / *Tsujikaze* (Katana) / *Double Circular* (Dual Blades).
 - **`[E]` 360° AoE Shockwave**: *Cyclone Tempest* / *Earthsplitter* (Greataxe) — expanding cyan-emerald ground shockwave striking all surrounding enemies.
-- **`[R]` Ranged Sword Wave Projectile**: *Astral Crescent Wave* / *Starlight Lance* (Rapier) — fires a piercing energy crescent 20m along your exact eye look direction.
-- **`[1]` Shadow Blink Strike**: Instant i-frame dash behind/beside the forward target with burst strike.
+- **`[R]` Ranged Sword Wave Projectile**: *Astral Crescent Wave* / *Starlight Lance* (Rapier) — fires a piercing energy crescent 20m along your exact eye look direction, adapting cleanly to sloped terrain.
+- **`[1]` Shadow Blink Strike**: Instant i-frame dash behind/beside the forward target with burst strike (collision-clamped safely).
 - **`[2]` Sacred Healing & Aegis Barrier Aura**: Restores `35% Max HP` immediately and projects a 6.5s wireframe Aegis dome cutting incoming damage by 50%.
 - **`[3]` Crimson Overdrive + Party Switch!**: Grants `+40% ATK` and `+25% Move Speed` for 8s AND commands your active AI Party Ally to execute a **Switch!** dash strike (`+35%` next skill damage).
 - **`[X / 4]` SAO Ultimate Burst (`100% Soul Gauge`)**: Unleashes *Starburst Stream* (Dual Blades, 8-hit vortex), *Mother's Rosario* (Rapier), or *Eclipse Finale* with dual shockwaves and camera shake!
 
 ### Timed Parry Mechanics
-Holding Guard (`RMB` / `K`) reduces incoming damage by 70% (`86%` with a Shield equipped) at a small Stamina cost. Raising Guard within **0.34s** before a monster's telegraphed strike triggers a golden **PARRY!** ring, negating 100% damage, refunding `+24 SP` and `+25% Soul Gauge`, and **staggering the monster for 2.4 seconds** (`1.5×` critical vulnerability)!
+Holding Guard (`RMB` / `K`) reduces incoming damage by 70% (`86%` with a Shield equipped) at a small Stamina cost (attacking or casting a skill exits guard cleanly). Raising Guard within **0.34s** before a monster's telegraphed strike triggers a golden **PARRY!** ring, negating 100% damage, refunding `+24 SP` and `+25% Soul Gauge`, and **staggering the monster for 2.4 seconds** (`1.5×` critical vulnerability)! Aquatic monsters project their red telegraph rings clearly above the water surface so timed parries remain readable in Crystal Lake.

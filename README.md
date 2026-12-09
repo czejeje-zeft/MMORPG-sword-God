@@ -2,7 +2,7 @@
 
 An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)* — built for smooth 60 FPS performance in modern browsers using **Three.js**, **TypeScript**, **Vite**, and an optional **Node.js WebSocket Multiplayer Server**.
 
-> **Project Status**: **All Schedules (0–7) Complete & Verified**
+> **Project Status**: **Schedules 0–8 Verified · Schedule 9 Visual & Smoothness Polish Planned**
 
 ---
 
@@ -11,11 +11,11 @@ An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)*
 - **3D Open-World Aincrad Realm (512m × 512m)**:
   - **Town of Beginnings (*Sword Haven*)**: Cobblestone central plaza, Monument of Life fountain, Safe Zone barrier (`r = 50m`), Blacksmith Forge, Merchant Shop, Adventurer Guild Tavern, Citizen Cottages, Watchtowers & Gates, plus an **Enterable Player House** (`-28, 22`) with Bed (heal & save), Storage Chest, and Wardrobe Mirror!
   - **Whispering Pine & Ancient Oak Forest**: Instanced pine & broadleaf/spirit trees, swaying wind grass, and Ranger Outpost.
-  - **Crystal Lake & Winding River**: Analytical riverbed & basin with animated water waves, rotating Riverside Watermill, Fishing Pier + Rowboat, Waterfall cliff, and two **Stone Arch Bridges** plus full swimming physics.
+  - **Crystal Lake & Winding River**: Analytical riverbed & basin with GPU wave shader, rotating Riverside Watermill, Walkable Fishing Pier + Rowboat, Waterfall cliff, and two **Stone Arch Bridges** plus full swimming physics.
   - **3 Floor Seals, 8 World Chests & Grand Labyrinth Citadel**: Break the 3 biome Floor Seals (*Emerald Meadows*, *Whispering Forest*, *Lake & Ruins*), discover 8 hidden chests, and challenge Floor 1 Boss **Illfang the Kobold Lord**.
   - **Dynamic Day/Night Skybox & 360° TPP / FPP POV**: Floating Aincrad Floor 2 sky island, stars at dusk/night, glowing town lanterns, and smooth scroll/key toggle between Over-the-Shoulder **TPP** and First-Person **FPP** with a 3D Weapon Viewmodel!
 - **12 Playable Character Archetypes + Deep Modular 3D Customization**:
-  - Pick from 12 Hero Presets (*Kuroha, Ashelia, Kaelen, Silvia, Ryuji, Lyra, Vexen, Freya, Thorne, Iris, Aegis, Sora*) and customize body build, 10 hairstyles, hair/skin/eye colors, 8 armor sets, 3-channel RGB dyes, headgear, and back accessories in the live 3D **Avatar Studio**.
+  - Pick from 12 Hero Presets (*Kuroha, Ashelia, Kaelen, Silvia, Ryuji, Lyra, Vexen, Freya, Thorne, Iris, Aegis, Sora*) and customize body build, 10 hairstyles, 4 eye expressions, hair/skin/eye colors, 8 armor sets, 3-channel RGB dyes, headgear, and back accessories in the live 3D **Avatar Studio**.
   - **14 Living AI Adventurers** patrol the world and can join your **Party (`[3]` Overdrive & Switch! combo attack)**.
 - **24 Distinct 3D Monster Species + Boss Phases**:
   - Tier 1–4 monsters across Meadows, Forest, Lake, Ruins, and Highlands, plus Mini-Bosses (*Nepenthes Queen*, *Nicholas the Frost Sentinel*) and 3-Bar SAO Boss **Illfang the Kobold Lord** (draws his glowing Nodachi Katana in Phase 3!).

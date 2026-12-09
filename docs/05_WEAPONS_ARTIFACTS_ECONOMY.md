@@ -72,10 +72,10 @@ When a mob is defeated:
 *Plus infinite Repeatable Guild Bounties (Hunt Boards in Town) for steady Col & Upgrade Ore.*
 
 ### Blacksmith Forge (`+1` to `+10` Upgrading)
-- Spend **Col + Iron Ore / Monster Cores** to reinforce any Weapon (`+10% base ATK` per level up to `+100%` at `+10`!), adding glowing blade edge sheen at `+5` and `+10`!
+- Spend **Col + Iron Ore / Monster Cores** to reinforce any Weapon (`+12% base ATK` per level up to `+120%` at `+10`!), adding glowing blade edge sheen at `+5` and `+10`!
 
 ### Player House Features (`(-28, 22)`)
-- **Rest in Bed**: Fully restores HP/SP/Stamina, advances dawn if desired, and saves game state.
-- **Storage Chest (40 Slots)**: Stash extra Weapons, Artifacts, and Materials cleanly out of bag inventory.
+- **Rest in Bed**: Fully restores HP/SP/Stamina and saves game state cleanly.
+- **Storage Chest**: Stash extra Weapons and Artifacts cleanly out of bag inventory.
 - **Wardrobe Mirror**: Opens the full 3D Avatar Customization Studio anytime!
-- **Trophy Weapon Wall**: Displays your best equipped/stored legendary weapon above the hearth!
+- **Trophy Weapon Wall**: Displays your best equipped/stored weapon in 3D above the hearth!

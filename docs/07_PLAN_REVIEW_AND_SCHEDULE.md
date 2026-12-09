@@ -78,7 +78,41 @@ After building and visually inspecting Schedules 0–5 in headless WebGL Chromiu
 
 ---
 
-## 3. Finalized GitHub Milestone Push Schedule
+## 3. Third-Pass Visual, Gameplay & Smoothness Audit (Schedule 8 Revisions)
+
+After capturing and visually inspecting live headless WebGL screenshots across Title Screen, Avatar Studio, Sword Haven Plaza, Player House Interior, Crystal Lake, FPP Combat in Emerald Meadows, and the Grand Boss Citadel, we caught 7 subtle visual, physics, and performance flaws to refine before Schedule 9 implementation:
+
+### Issue 13 — Live HUD `backdrop-filter` Blur Bottleneck & Per-Frame Vector Allocation
+- **Flaw Found**: Applying `backdrop-filter: blur(12px)` on 6 always-visible HUD strips forces browser compositors to run multi-pass Gaussian blurs over the live 3D WebGL canvas every frame (slowing laptops and software rendering), while `CombatSystem.update` allocated `new THREE.Vector3()` every tick.
+- **Revision**: Remove `backdrop-filter` from persistent live HUD panels (retaining crisp high-contrast dark steel glass shading and reserving blur for paused fullscreen overlays), and hoist a reusable `_projVec` in `CombatSystem`.
+
+### Issue 14 — Avatar Hair/Hood Clipping, Scarf/Scabbard Pivot, & Missing Eye/Armor Distinction
+- **Flaw Found**: In live renders of *Silvia*, her ponytail cone poked straight through the back of `Ranger Hood`; `Traveler Scarf` neck rings tilted off the neck while running because they pivoted inside `joints.cape`; rigid `Dual Scabbards` and `Wings` flapped 46° like cloth; several of the 8 `armorStyle` options shared identical geometry, and `eyeStyle` from Doc `03` was unimplemented. Meanwhile `metalness: 0.55` without an environment map darkened belts and metallic trims.
+- **Revision**: Tuck protruding hair inside `hood`, mount scarf neck ring directly to `torso` while fluttering only the scarf tail, reduce rigid back gear sway, sculpt distinct 3D armor details for all 8 sets, add 4 Eye Expressions (`determined`, `sharp`, `gentle`, `stoic`) + Studio Pose/Weapon preview controls, and balance material metalness/sheen for crisp RPG highlights.
+
+### Issue 15 — Southern Crystal Lake Water Mesh Clip, Unwalkable Fishing Pier & Watermill Bank
+- **Flaw Found**: `waterGeo` (`340×340` centered at `(-10, 0)`) ended at `Z = 170`, clipping off the southern shore of Crystal Lake (`Z ≈ 184`). Walking onto the Lake Fishing Pier (`(-52, 112)`) dropped the player into the water because `getWalkableHeight` omitted the pier deck, and the Watermill rested above a sloped riverbank without a stone foundation plinth.
+- **Revision**: Expand `waterMesh` to `410×410` at `(-20, 15)` covering `Z ∈ [-190, 220]`, register the Fishing Pier deck in `getWalkableHeight`, and ground the Watermill with a solid riverbank stone plinth.
+
+### Issue 16 — Waystone Camera Obstruction, Tree Overlap on Objectives & Sky/Citadel Silhouettes
+- **Flaw Found**: Spawning `+3.6m` directly south of Waystones placed the giant floating crystal dead-center in front of the camera on arrival, and warping to Player House faced North away from the front door; `FoliageInstancer` could spawn oak trees/rocks next to Waystones/Chests; floating `skyRocks` appeared as clipped gray triangles at screen corners, Citadel masonry appeared near-black from the south approach, and `citadelBeacon` bisected the throne tower.
+- **Revision**: Offset Waystone arrivals cleanly beside the crystal + pass arrival `yaw` (so Player House warp faces the cottage door!), exclude Waystones/Chests/Seals/Lake Shrine from `canPlaceNature`, sculpt proper flat-topped grassy floating Aincrad sky islands further out (`r = 340`), lift `citadelStone` contrast + spire proportions, place the red Citadel beacon cleanly above the spire, and upgrade instanced grass to 3-blade clusters.
+
+### Issue 17 — FPP-to-TPP Ghost Slash Arc, Lunge/Blink Wall Clip & Sloped Projectiles
+- **Flaw Found**: `PlayerController` skipped `animator.update()` while in FPP, freezing `slashTimer` until switching back to TPP and flashing a phantom slash arc; `Q`/`E`/`1`/`X` skill lunges/blinks shifted `player.pos` without resolving `CollisionWorld` or world bounds; horizontal `[R]` Sword Wave projectiles ignored hill slopes.
+- **Revision**: Always tick `animator.decayTimers(dt)` (or update cleanly) in FPP, resolve collisions + `getWalkableHeight` + bounds clamp after every lunge/blink, keep `[R]` projectiles tracking `getWalkableHeight + 1.1`, and cancel guard cleanly on attack/skill.
+
+### Issue 18 — Underwater Aquatic Telegraphs & Missing Static Town Service NPCs
+- **Flaw Found**: Aquatic monsters (`river_turtle`, `azure_slime`, `lake_serpent`) placed their red telegraph ring below `WATER_LEVEL`, hiding timed parry cues; Town service landmarks (Blacksmith, Merchant, Tavern) lacked visible static NPCs.
+- **Revision**: Project aquatic telegraph rings at `Math.max(WATER_LEVEL + 0.06, pos.y + 0.08)`, add Safe Zone + collision checks to monster leash return, and place 4 named static Town Service NPCs (*Guild Commander*, *Lisbeth*, *Agil*, *Argo*).
+
+### Issue 19 — Inventory Unequip, Duplicate Artifact Stash & Quest Claim Sync
+- **Flaw Found**: Players could not unequip Offhand gear or Artifact slots, duplicate artifacts were over-filtered when stashing to the House Chest, and claiming quest rewards that leveled up or granted better weapons did not refresh the Trophy Wall or refill HP/SP.
+- **Revision**: Add `Unequip` controls for Offhand and Artifacts, count equipped occurrences accurately in House Chest stash, and sync `rebuildPlayerGear()` + level-up restore on quest claims.
+
+---
+
+## 4. Finalized GitHub Milestone Push Schedule
 
 Every schedule is verified (TypeScript check, build, automated tests) and **pushed to `origin` (`czejeje-zeft/MMORPG-sword-God`)** upon completion:
 
@@ -91,4 +125,6 @@ Every schedule is verified (TypeScript check, build, automated tests) and **push
 | **Schedule 4** | **Quests, Audio, Housing, MP & Polish** | 6 Story Quests + Guild Bounties, Web Audio SFX, World Chat, Optional WebSocket Server, Save/Load, E2E Suite | Full Unit + Headless Chrome E2E -> Push |
 | **Schedule 5** | **POV, Ergonomic Combat & Objectives** | 360° Eye-Aligned TPP & FPP Viewmodel, Minimalist HUD Drawer, 7 Ergonomic Skills (`Q,E,R,1,2,3,X`), 3 Floor Seals & 8 World Chests | `tsc` + `vite build` + E2E POV/Skill check -> Push |
 | **Schedule 6** | **Plan Audit & Doc Synchronization** | Revise `README.md` & `docs/01, 04, 06, 07` to resolve control/architecture drift & document Schedule 7 audit fixes | Full doc consistency & link verification -> Push |
-| **Schedule 7** | **Performance, Visual Polish & Full Verification** *(Complete)* | Fix Studio 3D framing/render pause, Waystone offset, Hood/Weapon sheen, Trophy Wall, GPU Water Shader, Aquatic mobs, Combat Party AI, Artifact Chest, Expanded E2E + Visual Inspection | `tsc` + `vite build` + 16 Unit Tests + Clean E2E + Visual Screenshot Audit -> Final Push |
+| **Schedule 7** | **Performance, Visual Polish & Full Verification** | Fix Studio 3D framing/render pause, Waystone offset, Hood/Weapon sheen, Trophy Wall, GPU Water Shader, Aquatic mobs, Combat Party AI, Artifact Chest | `tsc` + `vite build` + 16 Unit Tests + Clean E2E -> Push |
+| **Schedule 8** | **Third-Pass Visual & Code Plan Audit** | Audit live screenshots + code; sync `docs/02`–`07` (`server/index.js`, `[3]` Switch, `+12%` Forge, Issues 13–19 plan) | Doc consistency & audit sign-off -> Push |
+| **Schedule 9** | **Deep Visual, World, Avatar & Smoothness Polish** | Implement Issues 13–19 (HUD blur optimization, 4 Eye Styles, 8 distinct Armors, Hair/Hood & Scarf fixes, Studio Pose/Weapon preview, Lake bounds & walkable Pier, Sky Islands, Citadel contrast, 4 Town NPCs, Lunge collision & FPP slash fix, Unequip & Quest sync) | `tsc` + `vite build` + Expanded Unit Tests + Clean E2E + Visual Screenshot Audit -> Final Push |

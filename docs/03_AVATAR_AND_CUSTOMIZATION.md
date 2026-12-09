@@ -52,42 +52,42 @@ Players can select any of these **12 distinct base characters** right from Chara
 From ANY of the 12 base characters above, players can fully customize their appearance in the **Avatar Studio** (both at Character Creation and inside the **Player House Wardrobe Mirror**):
 
 1. **Body Build (4 Presets)**:
-   - *Slim / Nimble* (`scaleXZ: 0.90, height: 0.96`)
+   - *Slim / Nimble* (`scaleXZ: 0.90, height: 0.98`)
    - *Balanced Hero* (`scaleXZ: 1.00, height: 1.00`)
-   - *Petite / Swift* (`scaleXZ: 0.86, height: 0.89`)
-   - *Broad Vanguard* (`scaleXZ: 1.15, height: 1.08`)
+   - *Petite / Swift* (`scaleXZ: 0.85, height: 0.90`)
+   - *Broad Vanguard* (`scaleXZ: 1.18, height: 1.08`)
 2. **Hairstyles (10 Distinct 3D Hair Meshes)**:
    - `Spiky Hero`, `Long Flowing`, `Side-Braid Princess`, `High Ponytail`, `Sleek Bob`, `Ronin Topknot`, `Messy Rogue`, `Twin-Tails`, `Noble Swept`, `Wild Mane`
 3. **Face, Skin & Eye Palette**:
    - **6 Skin Tones** (Porcelain, Warm Ivory, Olive Tan, Bronze, Deep Amber, Moonlit Pale)
    - **4 Eye Expressions** (Determined Hero, Sharp Duelist, Gentle Alchemist, Calm Stoic) + custom Iris Color picker
    - **12 Hair Color Presets + Full Custom Color Picker**
-4. **Armor / Outfit Sets (8 Modular 3D Styles)**:
-   - `Trenchcoat Swordsman` (Long flared coat tails + chest straps)
-   - `Knights of Dawn` (Regal surcoat + plated gauntlets)
-   - `Heavy Sovereign Plate` (Layered steel cuirass + pauldrons)
-   - `Forest Ranger Tunic` (Asymmetric leather vest + satchel)
-   - `Eastern Ronin Haori` (Wide-sleeve coat + hakama silhouette)
-   - `Shadow Assassin Shroud` (Tight fitted armor + forearm blades)
-   - `Valkyrie Scale Mail` (Segmented chest + thigh plates)
-   - `Astral Scholar Coat` (Trimmed tunic + flowing rune tails)
+4. **Armor / Outfit Sets (8 Modular 3D Styles with Distinct Silhouettes)**:
+   - `Trenchcoat Swordsman` (Long flared coat tails + chest strap)
+   - `Knights of Dawn` (Regal surcoat + front tabard + plated chest)
+   - `Heavy Sovereign Plate` (Layered steel cuirass + heavy faulds + pauldrons)
+   - `Forest Ranger Tunic` (Asymmetric leather bandolier + belt satchel)
+   - `Eastern Ronin Haori` (Wide-sleeve collar + waist sash + hakama coat tails)
+   - `Shadow Assassin Shroud` (Fitted armor + forearm blades + high cowl collar)
+   - `Valkyrie Scale Mail` (Segmented armored chest + winged hip plates)
+   - `Astral Scholar Coat` (Rune-trimmed tunic + arcane sash + flowing coattails)
 5. **Color Dye System (3 Independent Channels)**:
    - **Primary Color** (Main coat / chestplate)
    - **Secondary Color** (Sleeves / trousers / undersuit)
    - **Accent / Trim Color** (Pauldrons / belt / glowing trim)
 6. **Headgear & Back Accessories**:
-   - *Headgear*: `None`, `Ranger Hood`, `Winged Circlet`, `Half-Mask`, `Knight Visor`, `Adventurer Bandana`
-   - *Back*: `None`, `Flowing Cape`, `Hero Scarf`, `Dual Scabbards`, `Crystal Wings`
+   - *Headgear*: `None`, `Ranger Hood` (open-front, tucks long hair cleanly), `Winged Circlet`, `Half-Mask`, `Knight Visor`, `Adventurer Bandana`
+   - *Back*: `None`, `Flowing Cape`, `Traveler Scarf`, `Dual Scabbards`, `Crystal Wings`
 
 > **Persistence**: The entire avatar blueprint serializes to a compact `< 400 byte` JSON config (`AvatarConfig`), saved in `localStorage` and broadcast over WebSocket to sync exact custom looks across players!
 
 ---
 
-## 4. Living AI MMORPG Players & Party "Switch!" System
+## 4. Living AI MMORPG Players, Town NPCs & Party "Switch!" System
 
 To ensure the open world genuinely feels like an active MMORPG even when playing solo:
-- **14–16 Roaming AI Adventurers** occupy the world simultaneously (representing the non-chosen base archetypes + randomized customized adventurers with realistic MMO player tags like `[Lv.6] Kirito_X`, `[Lv.9] Silica_Rose`, `[Lv.12] Klein_Fuji`, `[Lv.4] Agro_Scout`).
+- **14 Roaming AI Adventurers** occupy the world simultaneously (representing the non-chosen base archetypes + randomized customized adventurers with realistic MMO player tags like `[Lv.5] Kuroha`, `[Lv.7] Ashelia`, `[Lv.10] Kaelen_Alt`), joined by **4 Dedicated Town Service NPCs** (*Guild Commander*, *Blacksmith Lisbeth*, *Merchant Agil*, and *Scout Argo*).
 - **AI Adventurer Behaviors**:
-  - Walk town cobblestones, browse near the Blacksmith & Fountain, patrol roads, engage nearby wild mobs (with real animations & damage!), loot orbs, and emote/chat periodically.
-  - **Party Recruitment**: Walk up to a friendly Adventurer in Town or click **"Recruit Party Ally"** in the Party Menu to bring up to **2 AI Companions** into your active party!
-  - **SAO "Switch!" Mechanic (`[R]`)**: Your party companion leaps forward with a cyan dash trail, executes a stun-strike that pulls monster aggro onto them for 4 seconds, and boosts your next Sword Skill damage by **+35%**!
+  - Walk town cobblestones, browse near the Blacksmith & Fountain, patrol roads, and chat dynamically.
+  - **Party Recruitment**: Open `Menu -> AI Party Allies` to recruit up to **2 AI Companions** who follow you across the world and actively fight alongside you!
+  - **SAO "Switch!" Mechanic (`[3]` Overdrive & Switch!)**: Grants you `+40% ATK` / `+25% Move Speed` while your party companion leaps forward, executes a stun-strike, and boosts your next Sword Skill damage by **+35%**!
