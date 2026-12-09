@@ -6,6 +6,12 @@ extends CharacterBody3D
 
 signal move_input_ready(dir_x: float, dir_z: float, yaw: float, sprint: bool)
 signal combat_action_triggered(action: String, skill_id: String, yaw: float)
+signal interact_requested()
+signal talk_requested()
+signal duel_requested()
+signal inventory_toggled()
+signal skills_toggled()
+signal skill_bar_peek_changed(active: bool)
 
 @export var mouse_sensitivity: float = 0.0024
 @export var walk_speed: float = 4.8
@@ -13,6 +19,7 @@ signal combat_action_triggered(action: String, skill_id: String, yaw: float)
 
 var is_fpp: bool = false
 var is_seated: bool = false
+var controls_locked: bool = false
 var _yaw: float = 0.0
 var _pitch: float = -0.18
 var _avatar: CharacterAvatar
@@ -45,7 +52,7 @@ func _ready() -> void:
 
 	_camera = Camera3D.new()
 	_camera.fov = 72.0
-	_camera.far = 1600.0
+	_camera.far = 3600.0
 	_camera.current = true
 	_spring_arm.add_child(_camera)
 
@@ -61,7 +68,7 @@ func _ready() -> void:
 	ModelLibrary.spawn_normalized("sword_longsword", 1.15, sword_root, Vector3.ZERO, 0.0)
 	_fpp_sword = null
 
-	position = Vector3(0.0, WorldHeight.height_at(0.0, -26.0), -26.0)
+	position = Vector3(0.0, WorldHeight.surface_height_at(0.0, -26.0), -26.0)
 	_yaw = PI
 	_pitch = -0.14
 	_cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
@@ -71,25 +78,34 @@ func avatar() -> CharacterAvatar:
 	return _avatar
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and not controls_locked:
 		_yaw -= event.relative.x * mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.25, 1.10)
 		_cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 		_avatar.rotation.y = _yaw
-	elif event.is_action_pressed("toggle_pov"):
+	elif event is InputEventKey and event.keycode == KEY_ALT:
+		skill_bar_peek_changed.emit(event.pressed)
+	elif event.is_action_pressed("toggle_pov") and not controls_locked:
 		set_fpp(not is_fpp)
-	elif event is InputEventMouseButton and event.pressed:
-		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-			return
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			_trigger_slash("SLASH", "BASIC_SLASH")
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			combat_action_triggered.emit("PARRY", "", _yaw)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
 				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			KEY_I, KEY_TAB:
+				inventory_toggled.emit()
+				return
+			KEY_K:
+				skills_toggled.emit()
+				return
+		if controls_locked:
+			return
+		match event.keycode:
+			KEY_G:
+				interact_requested.emit()
+			KEY_T:
+				talk_requested.emit()
+			KEY_U:
+				duel_requested.emit()
 			KEY_Q:
 				_trigger_slash("SKILL", "SLANT")
 			KEY_E:
@@ -98,6 +114,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				_trigger_slash("SKILL", "SONIC_LEAP")
 			KEY_F:
 				_trigger_slash("SKILL", "VORPAL_STRIKE")
+			KEY_SPACE:
+				combat_action_triggered.emit("DODGE", "", _yaw)
+			KEY_B:
+				combat_action_triggered.emit("BLOCK", "", _yaw)
+	elif event is InputEventKey and not event.pressed and event.keycode == KEY_B and not controls_locked:
+		combat_action_triggered.emit("BLOCK_END", "", _yaw)
+	elif event is InputEventMouseButton and event.pressed and not controls_locked:
+		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_trigger_slash("SLASH", "BASIC_SLASH")
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			combat_action_triggered.emit("PARRY", "", _yaw)
 
 func set_fpp(enabled: bool) -> void:
 	is_fpp = enabled
@@ -128,7 +158,7 @@ func _trigger_slash(action: String, skill_id: String) -> void:
 	combat_action_triggered.emit(action, skill_id, _yaw)
 
 func _physics_process(delta: float) -> void:
-	if is_seated:
+	if is_seated or controls_locked:
 		move_input_ready.emit(0.0, 0.0, _yaw, false)
 		return
 
@@ -139,11 +169,21 @@ func _physics_process(delta: float) -> void:
 	var sprinting: bool = Input.is_key_pressed(KEY_SHIFT) and wish_dir.length() > 0.1
 
 	var spd: float = sprint_speed if sprinting else walk_speed
+	var prev_x: float = global_position.x
+	var prev_z: float = global_position.z
+
 	velocity.x = wish_dir.x * spd
+	velocity.y = 0.0
 	velocity.z = wish_dir.z * spd
-	global_position.x = clampf(global_position.x + velocity.x * delta, -WorldHeight.WORLD_HALF_SIZE + 5.0, WorldHeight.WORLD_HALF_SIZE - 5.0)
-	global_position.z = clampf(global_position.z + velocity.z * delta, -WorldHeight.WORLD_HALF_SIZE + 5.0, WorldHeight.WORLD_HALF_SIZE - 5.0)
-	global_position.y = WorldHeight.height_at(global_position.x, global_position.z)
+	move_and_slide()
+
+	if not WorldHeight.can_cross_village_wall(prev_x, prev_z, global_position.x, global_position.z):
+		global_position.x = prev_x
+		global_position.z = prev_z
+
+	global_position.x = clampf(global_position.x, -WorldHeight.WORLD_HALF_SIZE + 5.0, WorldHeight.WORLD_HALF_SIZE - 5.0)
+	global_position.z = clampf(global_position.z, -WorldHeight.WORLD_HALF_SIZE + 5.0, WorldHeight.WORLD_HALF_SIZE - 5.0)
+	global_position.y = WorldHeight.surface_height_at(global_position.x, global_position.z)
 
 	_avatar.animate_motion(Vector2(velocity.x, velocity.z).length(), delta)
 	move_input_ready.emit(wish_dir.x, wish_dir.z, _yaw, sprinting)

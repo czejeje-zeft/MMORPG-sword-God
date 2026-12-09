@@ -57,7 +57,13 @@ func _run_tour() -> void:
 		},
 	})
 	_main._creator_ui.visible = false
-	_main._player.avatar().apply_equipment_layers({"CLOAK": true, "CHEST_ARMOR": true})
+	_main._player.avatar().apply_equipment_layers({
+		"UNDER_TUNIC": "tunic_linen_starter",
+		"CLOAK": "cloak_shadow_panther",
+		"CHEST_ARMOR": "chest_boar_leather",
+		"PRIMARY_WEAPON": "sword_elucidator_masterwork",
+		"ARTIFACT": "artifact_night_eye_gem",
+	})
 
 	# Wait briefly for S_WELCOME & 20 Hz S_WORLD_SNAPSHOT with live village NPCs
 	await get_tree().create_timer(0.6).timeout
@@ -121,6 +127,7 @@ func _run_tour() -> void:
 	_main.add_child(wolf_demo)
 	wolf_demo.convert_to_monster_silhouette("gray_wolf")
 	wolf_demo.set_character_identity("wolf_demo", "Gray Forest Wolf", "MONSTER")
+	wolf_demo.update_monster_hp(75.0, 100.0, false)
 	wolf_demo.global_position = Vector3(-754.0, WorldHeight.height_at(-754.0, -104.0), -104.0)
 	wolf_demo.rotation.y = 1.0
 	_main._player.global_position = Vector3(-738.0, WorldHeight.height_at(-738.0, -112.0), -112.0)

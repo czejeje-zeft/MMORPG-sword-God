@@ -97,7 +97,7 @@ flowchart LR
 ---
 
 ### Milestone 8 — Master Plan Audit, Flowcharts & Protocol Spec Expansion
-- **Schedule 9** *(Current Plan Review & Revision)*:
+- **Schedule 9** *(Completed & Pushed)*:
   - Audit Schedules 0–8 code line-by-line against user requirements (`>= 10` customizable characters, `>= 20` monsters, artifacts, weapons, mob drops, houses, forest, lake, river, smooth 3D performance, end-to-end game flow).
   - Publish `docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md` with full Game Flowcharts, 12 Customizable Archetypes, 24 Monster 3D Visuals & Loot/Artifact Tables, and revised Village road layout (fixing Butcher/Alchemist avenue overlaps).
   - Expand `proto/protocol.md` with full gameplay opcodes (`C_AUTH_HELLO`, `C_COMBAT_ACTION`, `C_HARVEST_CORPSE`, `C_INTERACT_NPC`, `C_EQUIP_ITEM`, `C_USE_ITEM`, `C_SAFE_REST`, `C_SET_FOCUS_SKILLS`, `C_DUEL_CHALLENGE`, `C_PARTY_ACTION`, `C_TALK_END`, `S_AUTH_STATUS`, `S_ERROR`, `S_INVENTORY_SYNC`, `S_SKILLS_SYNC`, `S_CORPSE_MENU`, `S_LOOT_NOTIFY`, `S_DUEL_INVITE`).
@@ -106,20 +106,20 @@ flowchart LR
 ---
 
 ### Milestone 9 — Complete Server Gameplay Loop, Weapon/Artifact Drops, Knight Pursuit & Skill Persistence
-- **Schedule 10**:
+- **Schedule 10** *(Completed & Pushed)*:
   - Sync `ButcherRect` & `AlchemistRect` off East/West avenues in `server/internal/world/heightmap.go`.
-  - Add 12 Weapons, 10 Artifacts & 9-Layer Armor/Outfits in `server/internal/economy/pricing.go`.
+  - Add 15+ Weapons, 13 Artifacts & 9-Layer Armor/Outfits in `server/internal/economy/pricing.go`.
   - Add per-species Weapon/Artifact loot drop tables, ecological respawns & `Ashen Knight` Boss parry in `server/internal/monster/ecosystem.go`.
   - Persist `character_skills` in SQLite (`server/internal/skills/progression.go`) and add dynamic Knight pursuit + Orange-flag decay (`server/internal/npc/society.go`, `server/internal/law/justice.go`).
-  - Wire ALL missing `C_*` and `S_*` gameplay handlers in `server/internal/net/server.go`, broadcast `EntityCorpse` drops in `S_WORLD_SNAPSHOT`, and add `--bots=12` customizable AI Adventurers in `sgo-server`.
+  - Wire ALL 15 `C_*` and 16 `S_*` gameplay handlers in `server/internal/net/server.go`, broadcast `EntityCorpse` drops in `S_WORLD_SNAPSHOT`, and add `--bots=12` customizable AI Adventurers in `sgo-server`.
   - **Verification Gate**: `go test -race ./...` passes `100%` including live WS combat, mob weapon/artifact drop looting, NPC trade, safe rest, login resume, and RMT conservation (`NetSystemSum == 0`).
   - **GitHub Deliverable**: Commit & push Schedule 10 to `origin/main`.
 
 ---
 
 ### Milestone 10 — Godot 4.3+ Client: 12 Customizable Characters, 24 Distinct 3D Monsters, Bridges, HLOD & Colliders
-- **Schedule 11**:
-  - Update `DesaPemulaBuilder.gd` (clear East/West avenues, **2 Emerald River Bridges**, Misty Lake Pier, Farmland Windmills/Barns/Fences, ornate Dungeon portals & Herbal Sanctuaries, single-box building & wall `StaticBody3D` colliders).
+- **Schedule 11** *(Completed & Pushed)*:
+  - Update `DesaPemulaBuilder.gd` (clear East/West avenues, **2 Emerald River Bridges**, Misty Lake Pier, Farmland Barns/Hay/Fences, ornate Dungeon portals & 4 Herbal Sanctuaries, single-box building & wall `StaticBody3D` colliders).
   - Upgrade `TerrainChunkStreamer.gd` with lightweight **Outer HLOD Terrain Ring** covering all `3.5 km × 3.5 km` seamlessly at `60+ FPS`.
   - Upgrade `CharacterCreatorUI.gd` & `CharacterAvatar.gd` with **12 Selectable Customizable Character Presets**, 6 faces, 8 hairstyles, 8 eye colors + heterochromia, 6 skin tones, 4 builds, 6 birthmarks, **full 9-layer equipment + Weapon + glowing Artifact rendering**, **24 species-specific 3D monster silhouettes + HP bars**, and **3D glowing Corpse/Loot Drop meshes**.
   - **Verification Gate**: `validate_godot_client.py` and `verify_heightmap_parity.py` pass with 0 errors.
@@ -128,11 +128,11 @@ flowchart LR
 ---
 
 ### Milestone 11 — Complete In-Game Combat/Loot/Trade/Journal/Social UX & Final Verification
-- **Schedule 12**:
+- **Schedule 12** *(Completed & Pushed)*:
   - Update `NetworkClient.gd`, `PlayerCameraController.gd`, `DiegeticHUD.gd`, `MainGame.gd`, and `VerifyTour.gd`:
     - `C_AUTH_HELLO` login/resume + clean error notifications (`S_ERROR`).
     - Conflict-free ergonomic controls (`G` Interact/Loot/Trade, `T` Request-to-Talk, `U` Duel, `I/Tab` Inventory/9-Layer Outfits/Weapons/Artifacts, `K` 27-Skill Focus Journal, `Alt` peek Sword Skills).
     - Interactive modals for Corpse/Loot Drops, Restaurant/Motel/Butcher/Blacksmith/Market/Academy/Dojo, Bounty Board & Hall of the Fallen, plus floating Combat/Parry/Loot feedback.
-  - **Verification Gate**: `go test -race ./...`, `validate_godot_client.py`, `verify_heightmap_parity.py`, and full Go-Server live E2E simulation pass 100%.
+  - **Verification Gate**: `go test -race -count=1 ./...`, `validate_godot_client.py`, `verify_heightmap_parity.py`, and full Go-Server live E2E simulation pass 100%.
   - **GitHub Deliverable**: Commit & push Schedule 12 to `origin/main`.
 
