@@ -141,30 +141,32 @@ flowchart LR
 
 ---
 
-### Milestone 12 — Second-Pass Audit & Architecture Revision (World Overlap, FPS, Crafting & Weapon Skills)
-- **Schedule 13**:
-  - Audit Schedule 12 across `server/` and `client/` and resolve 9 concrete flaws: House #34 vs Windmill/Bakery coordinate overlap, missing server-side Bridge & Misty Lake Pier surface height parity, frozen avatar attachments (`_anim_pivot`), 20 Hz remote equipment node-rebuild FPS drain, static FPP sword viewmodel, missing `POTION` usage button in `DiegeticHUD`, premature Character Creator closing before `S_WELCOME`, hardcoded `one_handed_sword` XP on Greatsword/Spear/Dagger/Bow, and missing Open-World Gathering (`Herbal Sanctuaries`, `Misty Lake Pier Fishing`, `Foothill Quarry Mining`) + Village Artisan Crafting.
-  - Update `docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md` and `proto/protocol.md` with the Gathering/Crafting & Weapon-Skill flowcharts and opcodes (`C_GATHER_RESOURCE`, `CRAFT`).
+### Milestone 12 — Second & Third-Pass Audit & Architecture Revision (World Overlap, Terrain Shores, FPS, Crafting & Weapon Skills)
+- **Schedule 13** *(Revised & Pushed)*:
+  - Audit Schedule 12 across `server/` and `client/` and resolve all structural flaws in `docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md` (Findings `#7–#14`):
+    - Fix House #34 vs Windmill/Bakery coordinate overlap, `MillBakeryRect` vs `GrandMarketRect` overlap (`(380, -205)`), missing Carpenter workshop at `(268, 70)`, Chief Manor alignment (`z=122`), and Go/Godot `HouseholdPos(hh)` drift.
+    - Fix unintended southern/western valley flooding in `HeightAt(x, z)` so Boar Meadows, Farmlands, and both ends of `RiverBridgeWestRoad` (`[-1110, -800]`), `RiverBridgeSouth` (`[-1060, -910]`), and `MistyLakePierRect` (`[-844, -796]`) sit flush on dry ground with shared `SurfaceHeightAt` parity.
+    - Plan unified `_anim_pivot`, 20 Hz dirty-checked equipment/appearance caching (`60+ FPS`), dynamic FPP weapon switching & tween, Creator `S_WELCOME` guard + `anime_06`/`short_crop` + Randomizer, HUD `"POTION"`/`"TANNER_TAILOR"`/Motel rate fixes, weapon-class skill routing (`two_handed_sword`, `dagger`, `spear`, `bow_archery` `18 m`, `shield_guard`, `unarmed`), Open-World Gathering (`C_GATHER_RESOURCE`), and Artisan Crafting (`CRAFT`).
   - **Verification Gate**: Consistent architectural spec & clean parity docs committed and pushed to `origin/main`.
 
 ---
 
-### Milestone 13 — Server Gameplay Completeness: Surface Parity, Weapon-Class Skills, Gathering & Crafting
+### Milestone 13 — Server Gameplay Completeness: Terrain/Shore Parity, Weapon-Class & Ranged Combat, Gathering & Crafting
 - **Schedule 14**:
-  - Align `HouseholdPos` and relocate `MillBakeryRect` cleanly in `server/internal/world/heightmap.go` + add `MistyLakePierRect` and `SurfaceHeightAt` in `heightmap.go` and `player_sim.go`.
-  - Add weapon-class skill routing (`two_handed_sword`, `dagger`, `spear`, `bow_archery`, `one_handed_sword`, `shield_guard`) and ranged bow combat reach (`18 m`) in `economy/pricing.go`, `combat/engine.go`, and `net/server.go`.
-  - Add server-authoritative Open-World Gathering (`C_GATHER_RESOURCE` with `herbalism`/`fishing`/`mining` yields & cooldowns) and Artisan Crafting (`CRAFT` at Blacksmith, Alchemist, Tailor, Butcher) backed by `UUIDv7` item atomicity and double-entry RMT conservation.
-  - Allow direct Dojo wooden sparring & village self-defense/bounty strikes on `ORANGE_AGGRESSOR`/`RED_PLAYER` via `LMB`, and add full test coverage.
-  - **Verification Gate**: `go test -race -count=1 ./...` passes 100% with zero RMT conservation drift.
+  - Update `server/internal/world/heightmap.go` & `player_sim.go`: dry rolling terrain outside Emerald River/Misty Lake, shared `HouseholdPos`, relocated `MillBakeryRect` (`x∈[340, 420], z∈[-245, -165]`), added `CarpenterRect` (`x∈[235, 300], z∈[40, 100]`), aligned `RiverBridgeWestRoad`, `RiverBridgeSouth`, `MistyLakePierRect`, `SurfaceHeightAt`, `IsOnPier`, and `15 m` gate parity across server & bots/NPCs/monsters.
+  - Add weapon-class skill routing (`one_handed_sword`, `two_handed_sword`, `dagger`, `spear`, `bow_archery` `18 m` reach, `shield_guard` block XP, `unarmed`) + directional `dir_yaw` aim-cone scoring in `economy/pricing.go`, `combat/engine.go`, and `net/server.go`, plus craftable `greatsword_iron_heavy` and `spear_iron_hunter`.
+  - Add server-authoritative Open-World Gathering (`C_GATHER_RESOURCE` with `herbalism`/`fishing`/`endurance` yields & cooldowns) and Artisan Crafting (`CRAFT` recipes at Blacksmith, Alchemist, Tanner/Tailor, Butcher, Carpenter, Miller/Baker) backed by `UUIDv7` item atomicity and double-entry RMT conservation.
+  - Allow direct Dojo wooden sparring & village self-defense/bounty strikes on `ORANGE_AGGRESSOR`/`RED_PLAYER` via `LMB`, and add full unit & integration test coverage.
+  - **Verification Gate**: `go test -race -count=1 ./...` and `verify_heightmap_parity.py` pass 100% with zero RMT conservation drift.
   - **GitHub Deliverable**: Commit & push Schedule 14 to `origin/main`.
 
 ---
 
 ### Milestone 14 — Godot 3D Client Polish: 60+ FPS Cache, Unified Anim Pivot, Dynamic FPP Weapons & Crafting/Gathering UX
 - **Schedule 15**:
-  - Sync `WorldHeight.gd`, `DesaPemulaBuilder.gd` (48 homes aligned, Windmill relocated, road splatting, tree clearance around portals/sanctuaries/bridges), and `TerrainChunkStreamer.gd`.
+  - Sync `WorldHeight.gd`, `DesaPemulaBuilder.gd` (48 homes aligned, Windmill at `(380, -205)`, Carpenter workshop at `(268, 70)`, Chief Manor at `(0, 122)`, shore-connected Pier & dry-bank Bridges, road splatting, `24 m` tree clearance around portals/sanctuaries/bridges/roads), and `TerrainChunkStreamer.gd`.
   - Refactor `CharacterAvatar.gd` with unified `_anim_pivot` (animating hair, 9 outfit layers, weapons, artifacts, and all 24 monster species together) and dirty-checked equipment/appearance caching to eliminate 20 Hz allocation churn.
-  - Upgrade `PlayerCameraController.gd` (live FPP weapon model switching + working slash tween), `CharacterCreatorUI.gd` (`anime_06` & `short_crop` preset parity, Randomize button, error-safe submit), `DiegeticHUD.gd` (`POTION` consume buttons, Crafting buttons, all 11 gear/artifact display, Restaurant Terrace & Gathering prompts), `NetworkClient.gd`, `MainGame.gd` (remote motion & 3D combat VFX), and `VerifyTour.gd`.
+  - Upgrade `PlayerCameraController.gd` (live FPP weapon model switching + working slash tween), `CharacterCreatorUI.gd` (`anime_06` & `short_crop` preset parity, Randomize button, error-safe submit waiting for `S_WELCOME`), `DiegeticHUD.gd` (`"POTION"` consume buttons, Crafting recipes, `"TANNER_TAILOR"`/`"MILLER_BAKER"` sell tabs, live Motel rates, all 11 gear/artifact display), `NetworkClient.gd`, `MainGame.gd` (Gathering prompts, Restaurant Terrace fallback, remote motion & 3D combat VFX), and `VerifyTour.gd`.
   - **Verification Gate**: `go test -race -count=1 ./...`, `validate_godot_client.py`, `verify_heightmap_parity.py`, and live `sgo-server` E2E verification pass 100%.
   - **GitHub Deliverable**: Commit & push Schedule 15 to `origin/main`.
 

@@ -198,3 +198,26 @@ flowchart LR
     EQUIP --> EXP
 ```
 
+---
+
+## 7. Third-Pass Plan Audit & Revision (Terrain Valley, Shoreline Bridges & HUD/Craft Parity)
+
+Running mathematical coordinate & elevation sweeps across the entire `3.5 km × 3.5 km` heightmap and cross-checking `server/` against `client/` uncovered **3 additional structural flaws** in Schedule 13's draft plan that we revise right now before coding Schedules 14–15:
+
+| # | Third-Pass Audit Finding | Why It Didn't Make Sense | Revised Fix for Schedules 14–15 |
+| :-: | :--- | :--- | :--- |
+| **12** | **Unintended Flooded Southern/Western Valley & Underwater Bridge/Pier Ends** | In `HeightAt(x, z)`, negative trigonometric lobes dropped `wildY` down to `-16 m`, flooding Boar Meadows, South Farmlands, and leaving `BridgeWestW (-960, 0)` (`-6.77 m`), `BridgeSouth` ends (`-4.9..-6.4 m`), and `Misty Lake Pier` (`-828, -120`, `-5.7 m`) submerged or marooned far offshore! | Keep all 19 shared trigonometric constants while clamping rolling terrain hills `hillVal >= 2.2` before carving Emerald River & Misty Lake. Extend `RiverBridgeWestRoad` (`x ∈ [-1110, -800]`), `RiverBridgeSouth` (`x ∈ [-1060, -910]`), and `MistyLakePierRect` (`x ∈ [-844, -796], z ∈ [-124, -116]`) so both bridge abutments and the pier shore connect flush onto dry land (`+1.5m .. +4.4m`). |
+| **13** | **Windmill vs GrandMarket Overlap, Missing Carpenter Building & Chief Manor Offset** | Relocating `MillBakeryRect` to `x ∈ [310, 390]` overlapped `GrandMarketRect` (`MaxX: 330`) by `20 m`; `society.go` placed 3 Carpenters at `(270, 70)` with no 3D workshop; and `DesaPemulaBuilder` placed Chief Manor at `(0, 92)` outside `ChiefManorRect` (`z ∈ [110, 210]`). | Place `MillBakeryRect` cleanly at `x ∈ [340, 420], z ∈ [-245, -165]` (`(380, -205)`), tighten `GrandMarketRect` (`MaxX: 310`), add `CarpenterRect` (`x ∈ [235, 300], z ∈ [40, 100]`) + 3D workshop in Godot, align Chief Manor to `(0, 122)`, and share `HouseholdPos(hh)` identically between Go & Godot. |
+| **14** | **HUD Sell-Tab Role Mismatch, Hardcoded Motel Price & Unarmed/Shield XP Gaps** | `DiegeticHUD` checked `"TAILOR"` instead of `"TANNER_TAILOR"`, hardcoded `8 C/day` instead of server Motel tier rates (`100/180/320 C`), lacked aim-cone scoring on `18 m` bow shots, and gave zero combat XP to `shield_guard` blocks or `unarmed` strikes. | Use `"TANNER_TAILOR"` & `"MILLER_BAKER"` sell tabs, render live Motel `tier` & `daily_rate_copper`, add `shield_guard` block XP + `unarmed` unarmed XP + directional aim-cone filtering on `dir_yaw`, and add craftable `greatsword_iron_heavy` & `spear_iron_hunter` so all 5 martial classes are craftable early. |
+
+### 7.1 Revised World Water, Bridge, Pier & Craftsmen Topology
+
+```mermaid
+flowchart LR
+    WEST["West Wilderness Bank (x=-1110, y=+2.9m)"] ---|"Arched West Bridge [-1110..-800, z=0]"| VGATEW["Desa Pemula West Gate (-500, 0)"]
+    LAKE["Misty Lake Basin (-980, -120, y=-5.2m)"] ---|"Misty Lake Fishing Pier [-844..-796, z=-120]"| ESHORE["East Lake Shore (x=-796, y=+1.6m)"]
+    SWBANK["SW Bank (x=-1060, y=+2.2m)"] ---|"Caravan Bridge [-1060..-910, z=-460]"| SEBANK["SE Bank (x=-910, y=+2.2m)"]
+    VGATEW --- PLAZA["Central Plaza (0, 0) & Chief Manor (0, 122..160)"]
+    PLAZA --- MARKET["Grand Market [110..310, -240..-70]"]
+    PLAZA --- CRAFT["Deconflicted Craft Quarter: Carpenter (268,70), Blacksmith (355,75), Butcher (350,-70), Tanner (427,-90), Windmill (380,-205)"]
+```
