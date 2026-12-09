@@ -2,7 +2,7 @@
 
 An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)* — built for smooth 60 FPS performance in modern browsers using **Three.js**, **TypeScript**, **Vite**, and an optional **Node.js WebSocket Multiplayer Server**.
 
-> **Project Status**: **All Schedules (0–4) Complete & Verified**
+> **Project Status**: **Schedules 0–6 Complete (Planning & Audit Revised -> Schedule 7 Optimization & Polish Next)**
 
 ---
 
@@ -12,11 +12,11 @@ An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)*
   - **Town of Beginnings (*Sword Haven*)**: Cobblestone central plaza, Monument of Life fountain, Safe Zone barrier (`r = 50m`), Blacksmith Forge, Merchant Shop, Adventurer Guild Tavern, Citizen Cottages, Watchtowers & Gates, plus an **Enterable Player House** (`-28, 22`) with Bed (heal & save), Storage Chest, and Wardrobe Mirror!
   - **Whispering Pine & Ancient Oak Forest**: Instanced pine & broadleaf/spirit trees, swaying wind grass, and Ranger Outpost.
   - **Crystal Lake & Winding River**: Analytical riverbed & basin with animated water waves, rotating Riverside Watermill, Fishing Pier + Rowboat, Waterfall cliff, and two **Stone Arch Bridges** plus full swimming physics.
-  - **Sunken Ruins, Obsidian Highlands & Grand Labyrinth Citadel**: Towering boss arena housing Floor 1 Boss **Illfang the Kobold Lord**.
-  - **Dynamic Day/Night Skybox**: Floating Aincrad Floor 2 sky island, stars at dusk/night, and glowing town lanterns.
+  - **3 Floor Seals, 8 World Chests & Grand Labyrinth Citadel**: Break the 3 biome Floor Seals (*Emerald Meadows*, *Whispering Forest*, *Lake & Ruins*), discover 8 hidden chests, and challenge Floor 1 Boss **Illfang the Kobold Lord**.
+  - **Dynamic Day/Night Skybox & 360° TPP / FPP POV**: Floating Aincrad Floor 2 sky island, stars at dusk/night, glowing town lanterns, and smooth scroll/key toggle between Over-the-Shoulder **TPP** and First-Person **FPP** with a 3D Weapon Viewmodel!
 - **12 Playable Character Archetypes + Deep Modular 3D Customization**:
   - Pick from 12 Hero Presets (*Kuroha, Ashelia, Kaelen, Silvia, Ryuji, Lyra, Vexen, Freya, Thorne, Iris, Aegis, Sora*) and customize body build, 10 hairstyles, hair/skin/eye colors, 8 armor sets, 3-channel RGB dyes, headgear, and back accessories in the live 3D **Avatar Studio**.
-  - **14 Living AI Adventurers** patrol the world and can join your **Party (`[R]` Switch! combo attack)**.
+  - **14 Living AI Adventurers** patrol the world and can join your **Party (`[3]` Overdrive & Switch! combo attack)**.
 - **24 Distinct 3D Monster Species + Boss Phases**:
   - Tier 1–4 monsters across Meadows, Forest, Lake, Ruins, and Highlands, plus Mini-Bosses (*Nepenthes Queen*, *Nicholas the Frost Sentinel*) and 3-Bar SAO Boss **Illfang the Kobold Lord** (draws his glowing Nodachi Katana in Phase 3!).
 - **18 Weapons, 12 Equippable Artifacts, 3D Loot Drops & Blacksmith `+1..+10`**:
@@ -39,9 +39,10 @@ npm run dev
 # 3. Optional: Launch Multiplayer WebSocket sync server (port 3001)
 npm run server
 
-# 4. Run unit tests & production build check
+# 4. Run unit tests, production build & E2E verification
 npm test
 npm run build
+npm run e2e
 ```
 
 ---
@@ -50,18 +51,18 @@ npm run build
 
 | Action | Input |
 | :--- | :--- |
-| Move / Sprint | `W` `A` `S` `D` / `Shift` |
-| Dodge Roll | Tap `Shift` |
+| Move / Sprint / Dodge | `W` `A` `S` `D` · Hold/Tap `Shift` |
 | Jump / Swim Up | `Space` |
-| Light Attack (3-Hit Combo) | `Left Click` or `J` |
-| Guard / Timed Parry | Hold `Right Click` or `K` |
-| Sword Skills 1–4 | `1`, `2`, `3`, `4` |
+| Look 360° | `Mouse Drag` · `Arrow Keys` · `Menu -> Mouse Look` |
+| Toggle TPP ↔ FPP POV | `V` · `F5` · `Scroll Wheel In/Out` |
+| Light Attack (3-Hit Combo) | `Left Click` (Click or Hold) or `J` |
+| Guard / Timed Parry | `Right Click` (Hold) or `K` |
+| Active Skills (1–6) | `Q` (Lunge), `E` (360° AoE), `R` (Wave), `1` (Blink), `2` (Heal/Aegis), `3` (Overdrive + Switch!) |
+| SAO Ultimate Burst (100% Soul) | `X` or `4` |
 | Target Lock-On | `Tab` or `T` |
-| Party Switch! Attack | `R` |
-| Interact / Pickup Loot | `F` |
-| Potion / Teleport Crystal | `5` / `6` |
+| Interact / Chest / Loot Pickup | `F` |
+| Healing Potion / TP Crystal | `5` / `6` |
 | Panels (Gear, Map, Quests, Avatar) | `I`, `M`, `L`, `C` |
-| Toggle Mouse-Lock Action Cam | `V` (or Right-Drag / `Q` `E` to orbit) |
 | World Chat | `Enter` |
 
 ---

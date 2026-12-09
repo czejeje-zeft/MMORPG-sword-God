@@ -48,16 +48,47 @@ This document records our **deliberate second-pass review** of Documents `01`–
   1. Dual-Wielding (`Offhand 1H Sword`) is locked behind **Level 10 Mastery OR owning both Elucidator & Dark Repulser** (iconic SAO moment!).
   2. Shields grant substantial **+DEF, +Max HP, and enhanced Guard stability** (100% block vs heavy Boss slams without stamina break), keeping Paladin/Tank builds uniquely valuable alongside Dual-Blades DPS!
 
+## 2. Second-Pass Implementation & Visual Audit (Schedule 6 Revisions)
+
+After building and visually inspecting Schedules 0–5 in headless WebGL Chromium, we audited the running application and identified 7 concrete issues that do not make sense or degrade smoothness/immersion, revising the plan prior to Schedule 7 coding:
+
+### Issue 7 — Avatar Studio Dual-WebGL Stall, Clipping & Listener Leak
+- **Flaw Found**: Opening Avatar Studio kept the main 512m world `engine.render()` running behind the modal, stalling SwiftShader/laptop GPUs for >500ms so the initial hero preview appeared blank on frame 1; the canvas height (`539px`) also exceeded its flex container (`472px`), clipping the pedestal ring, and `window` pointer listeners leaked on every Studio reopen.
+- **Revision**: Pause main world rendering while `activeStudio` or `PanelsUI` covers the screen; add a `ResizeObserver` + pulled-back pedestal camera `(0, 1.32, 4.35)`; clean up `window` listeners in `destroy()`.
+
+### Issue 8 — Waystone Fast-Travel Spawns Player Inside Crystal Pillars
+- **Flaw Found**: Fast-travel coordinates in `PanelsUI.ts` matched exact Waystone crystal coordinates `(x, z)`, placing the player directly inside the giant rotating cyan Waystone octahedron and obstructing the third-person camera!
+- **Revision**: Offset every Waystone arrival coordinate `+3.6m` south (facing North) so the player spawns cleanly beside the Waystone with an unobstructed hero view.
+
+### Issue 9 — Ranger Hood Mesh Occluding Character Eyes (`Silvia`) & Flat Weapon Upgrades
+- **Flaw Found**: `headgear: 'hood'` rendered as a solid `BoxGeometry` covering `Z = +0.17`, burying the character's eyes inside the hood mesh; meanwhile `+5..+10` forged weapons showed no visual sheen difference, and Player House's Trophy Wall was a static gold bar rather than the player's actual best weapon.
+- **Revision**: Rebuild `hood` as open-front side/top/back hood panels; pass `upgradeLevel` to `buildWeaponMesh` for luminous `+5/+10` glow; render the player's actual `getBestCollectedWeapon()` 3D mesh on the Player House hearth wall; animate both arms during Dual-Wield combos.
+
+### Issue 10 — CPU Water Vertex Loop (`5,329` vertices/frame) & Material Leaks
+- **Flaw Found**: `WorldBuilder.ts` mutated `waterPosAttr` on CPU every frame and flagged `needsUpdate = true`; `LootDrop.ts` allocated undisposed `MeshBasicMaterial` on shatter bursts and expired loot drops.
+- **Revision**: Move Crystal Lake & River water waves to a GPU `onBeforeCompile` vertex shader (`0 ms` CPU loop); share shatter materials and cleanly dispose expired drop materials.
+
+### Issue 11 — Aquatic Monsters Sinking Underwater & Passive Party Allies
+- **Flaw Found**: `river_turtle`, `azure_slime`, and `lake_serpent` used raw `getTerrainHeight`, submerging completely beneath `-2.75m` Crystal Lake water; AI Party Allies followed passively unless skill `[3]` was pressed, and House Chest omitted Artifacts.
+- **Revision**: Buoy aquatic mobs near `WATER_LEVEL - 0.55` when over deep water; auto-reset distant chased mobs (`> 95m`) on fast travel; give Party AI Allies active auto-combat strikes against engaged enemies; support both Weapons and Artifacts in the Player House Storage Chest, and add solid interior furniture colliders.
+
+### Issue 12 — Documentation Drift & E2E Shutdown Hang
+- **Flaw Found**: `README.md` and `docs/01, 04, 06` still referenced pre-Schedule 5 controls (`1–4` / `R`), and `verify_all.mjs` hung on Chromium GPU process shutdown.
+- **Revision**: Synchronize all docs with Schedules 0–7, ensure clean E2E teardown, and expand automated tests to verify Studio rendering, interior house collisions, Forge, Lake swimming, and chest looting.
+
 ---
 
-## 2. Finalized GitHub Milestone Push Schedule
+## 3. Finalized GitHub Milestone Push Schedule
 
-Every schedule will be verified (TypeScript check, build, automated tests) and **pushed to `origin` (`czejeje-zeft/MMORPG-sword-God`)** upon completion:
+Every schedule is verified (TypeScript check, build, automated tests) and **pushed to `origin` (`czejeje-zeft/MMORPG-sword-God`)** upon completion:
 
 | Schedule | Milestone Name | Deliverables | Verification Gate |
 | :---: | :--- | :--- | :--- |
-| **Schedule 0** | **Planning & Architecture** *(Now)* | `README.md` + `docs/01` through `07` (Concept, Flowcharts, World, 12 Avatars, 24 Monsters, 18 Weapons, 12 Artifacts, Review) | Spec completeness & consistency review -> Push to GitHub |
-| **Schedule 1** | **3D Engine & Open World** | Vite + TS + Three.js setup, Performance Core (`SpatialGrid`, `ObjectPool`, `Loop`), Analytical Terrain, Animated River & Crystal Lake, 12 Buildings (Enterable Houses + Bridges), Instanced Forest/Meadows/Rocks, Skybox & Day/Night | `tsc` + `vite build` + Terrain Math Unit Tests + Playwright WebGL render check -> Push to GitHub |
-| **Schedule 2** | **Avatars, Customization & AI World** | Modular 3D Rig, **12 Playable Character Presets**, Full **Avatar Studio UI** (Body/Hair/Face/Outfit/Dyes/Accessories), Player Movement/Swim/Interiors/Camera, **14+ Roaming AI Adventurers** + **Party Switch** | `tsc` + `vite build` + Avatar Studio & Interior Collision browser check -> Push to GitHub |
-| **Schedule 3** | **Bestiary (24 Mobs), Combat & Drops** | **24 Monster Species** + **Illfang Boss (3 Phases)**, Combat System (`LMB`, `1-4 Sword Skills`, `Parry`, `Dodge`, `Switch`), **18 Weapons + 12 Artifacts**, **3D Ground Loot Drops**, Blacksmith Upgrade `+1..+10`, Inventory/HUD | `tsc` + `vite build` + Combat & Loot Unit Tests + Playwright Boss/Mob check -> Push to GitHub |
-| **Schedule 4** | **Quests, Audio, Housing, MP & Polish** | 6 Story Quests + Guild Bounties, NPC Shops & Tavern, Player House Bed/Chest/Mirror/Trophy, Procedural Web Audio SFX/BGM, Optional WebSocket Server, Save/Load, Quality Presets & Final E2E Suite | Full Unit + Headless Chrome 60fps & End-to-End Verification -> Final Push to GitHub |
+| **Schedule 0** | **Planning & Architecture** | `README.md` + `docs/01` through `07` (Concept, Flowcharts, World, 12 Avatars, 24 Monsters, 18 Weapons, 12 Artifacts, Review) | Spec completeness & consistency review -> Push |
+| **Schedule 1** | **3D Engine & Open World** | Vite + TS + Three.js setup, Performance Core (`SpatialGrid`, `ObjectPool`), Analytical Terrain, River & Crystal Lake, 12 Buildings, Instanced Foliage | `tsc` + `vite build` + Terrain Math Unit Tests -> Push |
+| **Schedule 2** | **Avatars, Customization & AI World** | Modular 3D Rig, **12 Playable Presets**, **Avatar Studio UI**, Swimming, Interior Camera, **14 Roaming AI Adventurers** + **Party Switch** | `tsc` + `vite build` + Avatar tests -> Push |
+| **Schedule 3** | **Bestiary (24 Mobs), Combat & Drops** | **24 Monster Species** + **Illfang Boss (3 Phases)**, Combat System, **18 Weapons + 12 Artifacts**, **3D Loot Drops**, Blacksmith `+1..+10` | `tsc` + `vite build` + Combat & Loot tests -> Push |
+| **Schedule 4** | **Quests, Audio, Housing, MP & Polish** | 6 Story Quests + Guild Bounties, Web Audio SFX, World Chat, Optional WebSocket Server, Save/Load, E2E Suite | Full Unit + Headless Chrome E2E -> Push |
+| **Schedule 5** | **POV, Ergonomic Combat & Objectives** | 360° Eye-Aligned TPP & FPP Viewmodel, Minimalist HUD Drawer, 7 Ergonomic Skills (`Q,E,R,1,2,3,X`), 3 Floor Seals & 8 World Chests | `tsc` + `vite build` + E2E POV/Skill check -> Push |
+| **Schedule 6** | **Plan Audit & Doc Synchronization** *(Now)* | Revise `README.md` & `docs/01, 04, 06, 07` to resolve control/architecture drift & document Schedule 7 audit fixes | Full doc consistency & link verification -> Push |
+| **Schedule 7** | **Performance, Visual Polish & Full Verification** | Fix Studio 3D framing/render pause, Waystone offset, Hood/Weapon sheen, Trophy Wall, GPU Water Shader, Aquatic mobs, Combat Party AI, Artifact Chest, Expanded E2E + Visual Inspection | `tsc` + `vite build` + All Unit Tests + Clean E2E + Visual Screenshot Audit -> Final Push |

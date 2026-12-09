@@ -18,52 +18,54 @@ MMORPG-sword-God/
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
-├── docs/                                # Schedule 0 planning docs
+├── docs/                                # Master planning & audit documentation (01..07)
 ├── server/
 │   └── index.js                         # Optional Node WebSocket MP sync server
 ├── src/
-│   ├── main.ts                          # Entry point & Title -> Game bootstrap
+│   ├── main.ts                          # Entry point, Title -> Game loop, Save/Load & Hotkeys
 │   ├── core/
 │   │   ├── Engine.ts                    # Three.js Renderer, Camera, Resize, Quality Tiers
-│   │   ├── Loop.ts                      # Clamped delta loop, FPS monitor, subsystem ticks
-│   │   ├── InputManager.ts              # Keyboard, Mouse, Pointer-Lock / Drag Camera
-│   │   ├── AudioSystem.ts               # Procedural Web Audio SFX & Ambient BGM
-│   │   ├── SpatialGrid.ts               # 32m x 32m Spatial Hash for O(1) queries
-│   │   ├── ObjectPool.ts                # Pre-allocated particles, slash arcs, dmg text
-│   │   └── SaveSystem.ts                # LocalStorage save/load + JSON validation
+│   │   ├── AudioSystem.ts               # Procedural Web Audio SFX (Slash, Parry, Loot, LevelUp)
+│   │   ├── SpatialGrid.ts               # 20m Spatial Hash Grid & Circle/AABB Slide Colliders
+│   │   └── ObjectPool.ts                # Zero-GC fixed-capacity pool utility
 │   ├── data/
-│   │   ├── characters.ts                # 12 Playable Base Archetypes + Customization enums
+│   │   ├── characters.ts                # 12 Playable Base Archetypes + Customization palettes
 │   │   ├── monsters.ts                  # 24 Monster Species + Boss phase definitions
-│   │   ├── weapons.ts                   # 18 Weapon specs & Sword Skill mappings
-│   │   ├── artifacts.ts                 # 12 Artifacts & passive/trigger handlers
-│   │   └── quests.ts                    # 6 Story Quests + Repeatable Guild Bounties
+│   │   ├── weapons.ts                   # 18 Weapons + 7-Slot Weapon-Adaptive Sword Skills
+│   │   ├── artifacts.ts                 # 12 Artifacts & passive/triggered relic powers
+│   │   └── quests.ts                    # 6 Story Quests + Repeatable Guild Bounty
 │   ├── world/
-│   │   ├── terrainMath.ts               # Deterministic height, river curve, lake, safe zone
-│   │   ├── WorldBuilder.ts              # Terrain vertex colors, water shader, skybox/castle
-│   │   ├── Buildings.ts                 # 12 Houses/Structures + Enterable Interior Zones
-│   │   ├── FoliageInstancer.ts          # InstancedMesh trees, grass, rocks, lanterns
-│   │   └── Waystones.ts                 # Fast-travel Waystones & World Chests
+│   │   ├── terrainMath.ts               # Deterministic height, river curve, lake, safe zone, interiors
+│   │   ├── ProceduralTextures.ts        # Cached procedural 128x128 CanvasTextures & materials
+│   │   ├── WorldBuilder.ts              # Terrain vertex colors, GPU water shader, skybox/Floor 2
+│   │   ├── Buildings.ts                 # 12 Houses/Structures, Enterable Interiors, Waystones, Bridges
+│   │   ├── FoliageInstancer.ts          # InstancedMesh trees, GPU-sway grass, rocks, lanterns
+│   │   └── WorldObjectives.ts           # 3 Biome Floor Seals + 8 World Treasure Chests
 │   ├── entities/
 │   │   ├── AvatarRig.ts                 # Modular articulated 3D character mesh builder
 │   │   ├── AvatarAnimator.ts            # Walk, run, swim, attack, parry, roll animations
-│   │   ├── PlayerController.ts          # Movement, slide collision, swim, camera clamp
+│   │   ├── PlayerController.ts          # 360° Eye-aligned TPP/FPP movement, Viewmodel, Swim, Collisions
 │   │   ├── MonsterEntity.ts             # 24 procedural 3D monster rigs & AI state machine
-│   │   ├── AIAdventurer.ts              # Roaming AI MMORPG players & Party Switch ally
-│   │   └── LootDrop.ts                  # 3D glowing dropped weapons/artifacts/chests
+│   │   ├── AIAdventurer.ts              # 14 Roaming AI MMORPG players & Party Switch allies
+│   │   └── LootDrop.ts                  # 3D glowing dropped weapons/artifacts + Polygon Shatter
 │   ├── systems/
-│   │   ├── CombatSystem.ts              # Hitboxes, Sword Skills, Parry, Artifacts, Boss phases
-│   │   ├── InventorySystem.ts           # Bag, Equipment, Blacksmith +1..+10, Chest stash
-│   │   ├── QuestSystem.ts               # Objective tracking, rewards, NPC interaction
+│   │   ├── CombatSystem.ts              # Hitboxes, 7 Skills, Parry, Projectiles, Artifacts, Boss phases
+│   │   ├── InventorySystem.ts           # Bag, Equipment, Blacksmith +1..+10, House Chest stash
+│   │   ├── QuestSystem.ts               # Objective tracking, rewards, save/load hydration
 │   │   └── MultiplayerClient.ts         # WebSocket sync client (optional graceful fallback)
+│   ├── styles/
+│   │   └── main.css                     # Translucent SAO HUD, Studio & Modal styling
 │   └── ui/
-│       ├── HudManager.ts                # SAO HP/SP/Stamina, Boss multi-bar, Minimap, Hotbar
+│       ├── HudManager.ts                # Minimalist HUD, Minimap, Collapsible Drawer, Target/Boss bars
 │       ├── AvatarStudioUI.ts            # Live 3D preview & full character customization UI
-│       ├── PanelsUI.ts                  # Inventory, Forge, Shop, Quests, House Chest, Map
-│       └── TitleScreenUI.ts             # Live background camera, New/Continue/Settings
+│       ├── PanelsUI.ts                  # Inventory, Forge, Shop, Quests, House Chest, Map, Bestiary
+│       └── TitleScreenUI.ts             # Live background camera, Continue / New Character
 └── tests/
-    ├── terrainAndWorld.test.ts
-    ├── combatAndDrops.test.ts
-    └── e2e/browser.spec.mjs
+    ├── terrainAndWorld.test.ts          # Terrain, bridges, interiors, spawn & chest safety tests
+    ├── avatarsAndRig.test.ts            # 12 Presets, 18 Weapons, 12 Artifacts, 7-Skill tests
+    ├── combatAndDrops.test.ts           # Bestiary, Forge +1..+10, Dual Blades & Relic tests
+    ├── questsAndAudio.test.ts           # Quest tracking & repeatable bounty tests
+    └── e2e/verify_all.mjs               # Playwright Headless Chrome WebGL E2E suite
 ```
 
 ---
@@ -74,12 +76,14 @@ To deliver the user's strict priority (*"i prefered it's game can run smoothly"*
 
 | Subsystem | Budget / Constraint | Optimization Technique |
 | :--- | :--- | :--- |
-| **Draw Calls** | `< 140` draw calls total in view | `InstancedMesh` for 350 pines, 200 oaks, 1,800 grass tufts, 220 rocks, 80 lanterns; shared `MeshStandardMaterial` cache |
-| **Textures & Assets** | `< 15 MB` total memory; `< 1.5s` boot | Procedural 128×128 / 256×256 `CanvasTexture` generators (cobble, wood, grass, water normals) cached once |
-| **Collision & Queries** | `< 0.5 ms` per frame | `SpatialGrid(cellSize=24m)` — Player & AI only test obstacles/mobs in 3×3 adjacent cells |
-| **GC Allocations** | `0` dynamic mesh/vector churn per frame | Pre-allocated scratch `Vector3/Matrix4/Quaternion` + `ObjectPool` for particles, slash ribbons, and damage numbers |
-| **AI & Animations** | `< 1.5 ms` per frame | Distance LOD: Mobs `< 65m` animate every frame; `65m–120m` update at 15Hz; `> 120m` sleep/cull mesh visibility |
-| **Graphics Presets** | User-selectable **Low / Medium / High** | Adjusts `pixelRatio` (1.0 / 1.5 / 2.0), shadow map (`off / 1024 / 2048`), grass count (`25% / 60% / 100%`), fog radius |
+| **Draw Calls** | `< 140` draw calls total in view | `InstancedMesh` for 360 pines, 210 oaks, 1,600 grass tufts, 220 rocks, 16 lanterns; shared `MaterialBank` cache |
+| **Water & Grass Motion** | `0 ms` CPU vertex loops per frame | GPU `onBeforeCompile` vertex shaders drive both grass wind sway and Crystal Lake / River waves! |
+| **Modal / Studio Rendering** | Zero background waste | Suspends main world `engine.render()` while fullscreen Avatar Studio or Modal panels cover viewport |
+| **Textures & Assets** | `< 15 MB` total memory; `< 1.5s` boot | Procedural 128×128 `CanvasTexture` generators (cobble, stone, wood, plaster, roof) cached once |
+| **Collision & Queries** | `< 0.5 ms` per frame | `SpatialGrid(cellSize=20m)` — Player, AI, & Monsters only test obstacles in adjacent cells |
+| **GC & GPU Memory** | Zero material/listener churn | Shared `LootDrop` shatter materials + full material/listener cleanup on despawn or Studio close |
+| **AI & Animations** | `< 1.5 ms` per frame | Distance LOD: Mobs `> 95m` and non-party AI `> 110m` cull visibility and reset gracefully |
+| **Graphics Presets** | User-selectable **Low / Medium / High** | Adjusts `pixelRatio` (1.0 / 1.5 / 2.0), shadow map (`off / 1024 / 2048`), grass count (`25% / 65% / 100%`), fog radius |
 
 ---
 

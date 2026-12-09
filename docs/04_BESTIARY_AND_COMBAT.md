@@ -72,17 +72,16 @@ stateDiagram-v2
 
 ---
 
-## 3. Sword Skills, Parry & Dual-Blades Combat System
+## 3. Ergonomic 7-Skill Combat System, Timed Parry & Dual Blades
 
-Players wield **14 Weapon-Specific Sword Skills** mapped dynamically to Slots `1–4` based on equipped weapon class:
-- **One-Handed Sword**:
-  1. *Slant* (Diagonal cyan arc, low CD)
-  2. *Horizontal Square* (4-hit rapid box-slash combo)
-  3. *Vorpal Strike* (High-speed piercing lunge with scarlet trail)
-  4. *Savage Fulcrum / Starburst Stream (Dual-Wield)* (Multi-slash storm!)
-- **Rapier**: *Linear*, *Quadruple Pain*, *Star Splash* (ultra-fast multi-thrusts), *Flashing Penetrator*
-- **Heavy / Greataxe / Katana**: *Tsujikaze*, *Whirlwind Cleave*, *Earthsplitter*, *Hiougi Flash*
-- **Spear / Mace / Dagger**: *Spiral Thrust*, *Shadow Step*, *Divine Smash*, *Cyclone Edge*
+Players wield **7 Ergonomic Combat Skills** mapped around `WASD` (`Q, E, R, 1, 2, 3` + Ultimate `X`/`4`) whose names, damage curves, and trail VFX adapt to your equipped weapon class and Dual-Wield stance:
+- **`[Q]` Fast Gap-Closer Lunge**: *Sonic Leap* / *Linear* (Rapier) / *Tsujikaze* (Katana) / *Double Circular* (Dual Blades).
+- **`[E]` 360° AoE Shockwave**: *Cyclone Tempest* / *Earthsplitter* (Greataxe) — expanding cyan-emerald ground shockwave striking all surrounding enemies.
+- **`[R]` Ranged Sword Wave Projectile**: *Astral Crescent Wave* / *Starlight Lance* (Rapier) — fires a piercing energy crescent 20m along your exact eye look direction.
+- **`[1]` Shadow Blink Strike**: Instant i-frame dash behind/beside the forward target with burst strike.
+- **`[2]` Sacred Healing & Aegis Barrier Aura**: Restores `35% Max HP` immediately and projects a 6.5s wireframe Aegis dome cutting incoming damage by 50%.
+- **`[3]` Crimson Overdrive + Party Switch!**: Grants `+40% ATK` and `+25% Move Speed` for 8s AND commands your active AI Party Ally to execute a **Switch!** dash strike (`+35%` next skill damage).
+- **`[X / 4]` SAO Ultimate Burst (`100% Soul Gauge`)**: Unleashes *Starburst Stream* (Dual Blades, 8-hit vortex), *Mother's Rosario* (Rapier), or *Eclipse Finale* with dual shockwaves and camera shake!
 
 ### Timed Parry Mechanics
-Holding Guard (`RMB` / `K`) reduces incoming damage by 70% at a small Stamina cost. Raising Guard within **0.28s** before a monster's telegraphed strike triggers a golden **PARRY!** ring, negating 100% damage, refunding SP, and **staggering the monster for 2.2 seconds** (`1.5×` critical vulnerability)!
+Holding Guard (`RMB` / `K`) reduces incoming damage by 70% (`86%` with a Shield equipped) at a small Stamina cost. Raising Guard within **0.34s** before a monster's telegraphed strike triggers a golden **PARRY!** ring, negating 100% damage, refunding `+24 SP` and `+25% Soul Gauge`, and **staggering the monster for 2.4 seconds** (`1.5×` critical vulnerability)!

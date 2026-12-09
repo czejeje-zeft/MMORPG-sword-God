@@ -48,18 +48,18 @@ flowchart TD
     TownLoop --> PartyMgmt["Recruit AI Party Ally for Switch Combos"]
 
     TownLoop --> Explore["Explore Open World: Forest, River, Lake, Highlands"]
-    Explore --> Gather["Discover Landmarks, Waystones, and World Chests"]
+    Explore --> Gather["Discover 8 World Chests, Waystones, and Break 3 Floor Seals"]
     Explore --> Combat["Engage 24 Monster Species"]
 
-    Combat --> CombatFlow["Light Combo, Sword Skills, Dodge, Timed Parry, Switch"]
-    CombatFlow -->|Player HP = 0 and Phoenix Tear Equipped| AutoRevive["Phoenix Tear Artifact Auto-Revive 40% HP"]
+    Combat --> CombatFlow["Light Combo, Skills Q/E/R/1/2/3, Ult X, Parry, Switch"]
+    CombatFlow -->|Player HP = 0 and Phoenix Tear Equipped| AutoRevive["Phoenix Tear Artifact Auto-Revive 45% HP"]
     AutoRevive --> CombatFlow
     CombatFlow -->|Player HP = 0| Respawn["Polygon Shatter -> Respawn at Monument of Life"]
     Respawn --> TownLoop
 
     CombatFlow -->|Monster HP = 0| Shatter["Monster Shatters -> Spawn 3D Loot Drops"]
-    Shatter --> Collect["Pickup Col, Materials, Weapons, and Artifacts"]
-    Collect --> ProgressCheck{"Ready for Floor Boss Lv 14+?"}
+    Shatter --> Collect["Pickup Col, Materials, Weapons, Artifacts + Seal Progress"]
+    Collect --> ProgressCheck{"3 Floor Seals Broken & Ready?"}
     ProgressCheck -->|Keep Grinding| Explore
     ProgressCheck -->|Enter Grand Citadel| BossFight["Floor 1 Boss: Illfang the Kobold Lord"]
 
@@ -74,65 +74,64 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    Idle["Explore / Move (WASD + Space Jump)"] --> LockOn["Lock-On Target (Tab/Q) or Free Aim"]
-    LockOn --> Attack["LMB: 3-Hit Light Combo (Builds SP)"]
-    LockOn --> Skill["Keys 1-4: Sword Skills (Glow Trail + High DMG)"]
-    LockOn --> Defense["RMB: Guard / Timed Parry (Stuns Enemy)"]
+    Idle["Explore / Move (WASD + Space Jump · TPP/FPP)"] --> LockOn["Lock-On Target (Tab/T) or Eye Aim"]
+    LockOn --> Attack["LMB/J: 3-Hit Light Combo (Builds SP & Soul)"]
+    LockOn --> Skill["Q/E/R/1/2/3: 6 Sword Skills · X/4: Ultimate Burst"]
+    LockOn --> Defense["RMB/K: Guard / Timed Parry (Stuns Enemy)"]
     LockOn --> Evade["Shift: Dodge Roll (Invulnerability Frames)"]
-    LockOn --> PartySwitch["Key E/R: Party Switch! Taunt + Combo Burst"]
+    LockOn --> PartySwitch["Skill 3: Crimson Overdrive + Party Switch!"]
 
     Attack --> HitCheck{"Hit Connected?"}
     Skill --> HitCheck
-    HitCheck -->|Yes| DamageCalc["Compute ATK, Element, Crit, Artifact Modifiers"]
+    HitCheck -->|Yes| DamageCalc["Compute ATK, Crit, Stagger, Artifact Modifiers"]
     DamageCalc --> Feedback["Floating DMG Number, Hit Flash, Slash VFX, Audio"]
     Feedback --> EnemyState{"Enemy HP <= 0?"}
-    EnemyState -->|No| Telegraph["Enemy Telegraphs Attack (Red Floor/Glow)"]
+    EnemyState -->|No| Telegraph["Enemy Telegraphs Attack (Red Floor Ring)"]
     Telegraph --> Defense
     Telegraph --> Evade
-    EnemyState -->|Yes| DropLoot["XP + Col + 3D Weapon/Artifact/Material Drop"]
+    EnemyState -->|Yes| DropLoot["XP + Col + 3D Weapon/Artifact/Material Drop + Seal Kill"]
 ```
 
 ---
 
 ## 4. Controls & Ergonomics Matrix
 
-Designed for immediate familiarity (standard PC MMORPG / action-RPG bindings) with full UI button equivalents so nothing is hidden behind obscure keys:
+Designed around standard **one-hand ergonomic WASD combat bindings** plus effortless **360° Mouse Drag / FPP / TPP camera control**, with full clickable HUD button equivalents:
 
 | Action | Key / Mouse Input | Notes |
 | :--- | :--- | :--- |
-| Move | `W`, `A`, `S`, `D` / Arrow Keys | Camera-relative directional movement |
-| Sprint / Dodge Roll | `Shift` (Tap = Dodge Roll, Hold = Sprint) | Dodge consumes Stamina & grants 0.35s i-frames |
+| Move | `W`, `A`, `S`, `D` | Camera/eye-aligned directional movement |
+| Sprint / Dodge Roll | `Shift` (Tap = Dodge Roll, Hold = Sprint) | Dodge consumes 16 Stamina & grants i-frames |
 | Jump / Swim Up | `Space` | Works on terrain, bridges, roofs, & water |
-| Camera Orbit | Mouse Move (Action Lock `V`) OR `RMB`-Drag | Supports both Pointer-Lock & cursor-free drag |
-| Light Attack (3-Hit Combo) | `Left Click` or `J` | Generates Sword Skill Energy (`SP`) |
-| Guard / Timed Parry | `Right Click` (Hold) or `K` | Blocking within 0.25s of impact triggers **PARRY!** |
-| Sword Skills 1–4 | `1`, `2`, `3`, `4` | Weapon-type specific skills + glowing trails |
-| Party Switch! Attack | `R` | Commands AI ally to rush in & draw aggro |
-| Lock-On / Cycle Target | `Tab` or `Q` | Places rotating SAO target reticle on nearest mob |
-| Interact / Pickup / Enter Door | `F` | Talk to NPCs, pick up loot, enter houses, activate Waystones |
-| Quick Potion / Teleport Crystal | `5` (HP Potion), `6` (Teleport Crystal) | Instant recovery or warp to Town Fountain |
-| Radial SAO Menu / Panels | `M` (World Map), `I` (Inventory), `C` (Avatar/Gear), `L` (Quests), `Esc` (System) | Opens sleek translucent SAO-style panels |
+| Camera Orbit 360° | `Mouse Drag`, `Arrow Keys`, or `Mouse Look` | Drag anywhere in viewport without losing cursor |
+| Toggle TPP ↔ FPP POV | `V`, `F5`, or `Scroll Wheel In/Out` | Switches smoothly between Over-the-Shoulder TPP & 3D FPP Viewmodel |
+| Light Attack (3-Hit Combo) | `Left Click` (Click/Hold) or `J` | Generates Sword Skill Energy (`SP`) & `Soul Gauge` |
+| Guard / Timed Parry | `Right Click` (Hold) or `K` | Blocking within 0.34s of impact triggers **PARRY!** |
+| Sword Skills 1–6 | `Q` (Lunge), `E` (360° AoE), `R` (Wave), `1` (Blink), `2` (Heal/Aegis), `3` (Overdrive + Switch!) | Weapon-specific skills + glowing trails |
+| SAO Ultimate Burst | `X` or `4` (at 100% Soul Gauge) | *Starburst Stream* / *Mother's Rosario* / *Eclipse Finale* |
+| Lock-On / Cycle Target | `Tab` or `T` | Places rotating SAO target reticle on nearest mob |
+| Interact / Pickup / Chests | `F` | Open World Chests, pick up loot, enter houses, use Forge/Shop/Mirror |
+| Quick Potion / TP Crystal | `5` (HP Potion), `6` (Teleport Crystal) | Instant recovery or warp to Town Fountain |
+| Panels & Chat | `I` (Gear), `M` (Map), `L` (Quests), `C` (Avatar Studio), `Enter` (Chat), `Esc` (Close) | Sleek translucent SAO modal overlays |
 
 ---
 
-## 5. HUD & UI Layout Design (SAO Aesthetic, High Clarity)
+## 5. HUD & UI Layout Design (Minimalist Uncluttered SAO Aesthetic)
 
-Instead of cluttered opaque boxes, the UI follows a crisp, translucent **NerveGear Slate & Luminous Cyan/Emerald** visual language:
-1. **Top-Left Player Unit Frame**:
-   - Character Portrait Badge + Name + Level + Class Archetype.
-   - Segmented **HP Bar** (shifts Emerald → Amber → Crimson smoothly).
-   - **SP Bar** (Cyan Sword Skill energy) + **Stamina Bar** (Gold/Amber).
-   - **Equipped Artifacts Micro-Icons** (up to 2 active glowing badges).
-   - **Party Companion Mini-Bar** directly below (shows ally HP & `Switch! [R]` readiness).
-2. **Top-Center Dynamic Target / Boss Bar + Compass**:
-   - Appears smoothly when targeting or engaging a mob (Name, Level, Tier badge, HP bar, Debuffs).
-   - Boss battles expand into an iconic **3-Layer Multi-Bar Display** (Green → Yellow → Red bars with `x3` counter!).
-   - Subtle Day/Night Clock & Biome Name indicator (`Safe Zone: Sword Haven` vs `Danger Zone: Whispering Forest`).
-3. **Top-Right Minimap**:
-   - Circular rotating radar showing terrain contours, river/lake silhouette, roads, player arrow, party dot, nearby mobs (color-coded by level), loot beams, and quest markers.
-4. **Bottom-Center Action Skill Bar**:
-   - 4 Sword Skill slots (`1–4`) with visual radial cooldown sweeps, `Switch [R]`, `Potion [5]`, `TP Crystal [6]`.
-5. **Bottom-Left Chat & Event Feed**:
-   - Compact translucent log showing loot pickups, level ups, quest updates, and lively AI Adventurer / Multiplayer messages (with quick chat input `[Enter]`).
+Instead of noisy floating buttons blocking the 3D scene, the HUD keeps the viewport open and focused:
+1. **Top-Left Slim Player Frame**:
+   - Character Name + Level + Archetype + Dual-Wield badge.
+   - Segmented **HP Bar** (Emerald → Amber → Crimson), **SP Bar**, **Stamina Bar**, **XP Bar**, and active **Overdrive/Aegis Buff** timer.
+2. **Top-Center Compass, Single Objective Ribbon & Target/Boss Bar**:
+   - Real-time directional compass (`N/NE/E/...`) + current Biome Zone label.
+   - Single active guidance line (`↗ Break Emerald Meadow Seal (0/3) (136m)`) pointing toward the next unbroken Floor Seal or Grand Citadel.
+   - Contextual Target Box (expands into iconic **3-Layer Multi-Bar Display** Green → Yellow → Red with `x3` counter during Boss fights!).
+3. **Top-Right Compact Minimap + Collapsible Drawer**:
+   - Circular radar showing Safe Zone, Lake, Floor Seals, Citadel, nearby Mobs, Loot Drops, AI Party dots, and exact eye-direction player arrow.
+   - 3 crisp pill toggles (`TPP/FPP`, `Menu`, `Map`) — clicking `Menu` opens the collapsible drawer containing Gear, Quests, Bestiary, Avatar Studio, Graphics/Audio/Time/MP toggles, Party Recruitment, and Controls Guide.
+4. **Bottom-Center Ergonomic Skill Bar**:
+   - `Q`, `E`, `R`, `1`, `2`, `3`, Ultimate `X`, and Potion `5` with live SP/cooldown indicators.
+5. **Bottom-Left Auto-Fading Chat & Event Feed**:
+   - Compact translucent log that gently fades when idle so the world stays uncluttered (`[Enter]` to focus & send messages).
 6. **Context Interaction Prompt**:
-   - Clean floating prompt near center-bottom (`[F] Enter Player House`, `[F] Talk to Lisbeth (Blacksmith)`, `[F] Pick Up: Dark Repulser (Rare)`).
+   - Floating prompt appears only when near an NPC, Chest, Waystone, or Door (`[F] Open Adventurer Starter Chest`, `[F] Lisbeth's Blacksmith Forge`).
