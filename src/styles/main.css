@@ -798,9 +798,9 @@ body,
 /* Schedule 4 Chat Input & Victory Banner */
 .chat-box-wrap {
   position: fixed;
-  bottom: 18px;
+  bottom: 84px;
   left: 14px;
-  width: 315px;
+  width: 280px;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;

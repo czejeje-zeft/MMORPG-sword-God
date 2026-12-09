@@ -358,6 +358,10 @@ function spawnInWorld(
     onUseConsumable: useConsumableById,
     onFastTravel: (x, z, label) => {
       player?.teleport(x, z);
+      if (combat) {
+        combat.lockedTarget = null;
+        combat.lastDamagedTarget = null;
+      }
       audio.playLoot();
       pushLog(`Waystone Warp: ${label}`, '#38bdf8');
       if (player && combat && inventory && hud) {

@@ -451,7 +451,12 @@ export class CombatSystem {
     }
 
     // Lock-On Reticle update
-    if (this.lockedTarget && this.lockedTarget.state !== 'dead' && this.lockedTarget.root.visible) {
+    if (
+      this.lockedTarget &&
+      this.lockedTarget.state !== 'dead' &&
+      this.lockedTarget.root.visible &&
+      this.lockedTarget.pos.distanceTo(player.pos) <= 45
+    ) {
       this.lockReticle.visible = true;
       this.lockReticle.position.set(
         this.lockedTarget.pos.x,
@@ -462,7 +467,9 @@ export class CombatSystem {
       this.lockReticle.rotation.z += dt * 2.5;
     } else {
       this.lockReticle.visible = false;
-      if (this.lockedTarget?.state === 'dead') this.lockedTarget = null;
+      if (this.lockedTarget && (this.lockedTarget.state === 'dead' || this.lockedTarget.pos.distanceTo(player.pos) > 45)) {
+        this.lockedTarget = null;
+      }
     }
 
     // Update Floating Damage Projections
