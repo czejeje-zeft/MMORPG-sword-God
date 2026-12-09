@@ -34,11 +34,12 @@ type CrimeReport struct {
 // Engine enforces Desa Pemula's Witness Perception, Orange/Red Player (PK) flags,
 // Village Exile, Knight Squad pursuit, and anti-collusion Treasury Bounties.
 type Engine struct {
-	mu            sync.RWMutex
-	store         *store.Store
-	society       *npc.Society
-	flags         map[string]store.CriminalFlag
-	bounties      map[string]int64
+	mu             sync.RWMutex
+	store          *store.Store
+	society        *npc.Society
+	flags          map[string]store.CriminalFlag
+	bounties       map[string]int64
+	orangeDecaySec map[string]float64
 	recentPartners map[string]map[string]bool // Anti-collusion tracker (party/recent trade partners cannot farm each other's bounties!)
 }
 
@@ -49,6 +50,7 @@ func NewEngine(st *store.Store, soc *npc.Society) *Engine {
 		society:        soc,
 		flags:          make(map[string]store.CriminalFlag),
 		bounties:       make(map[string]int64),
+		orangeDecaySec: make(map[string]float64),
 		recentPartners: make(map[string]map[string]bool),
 	}
 }
@@ -68,6 +70,52 @@ func (e *Engine) BountyOf(charID string) int64 {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.bounties[charID]
+}
+
+// WantedEntry summarizes an active Bounty Board entry.
+type WantedEntry struct {
+	CharID       string `json:"char_id"`
+	Flag         string `json:"flag"`
+	BountyCopper int64  `json:"bounty_copper"`
+}
+
+// ActiveBounties lists all wanted Orange/Red offenders for the Central Plaza Bounty Board.
+func (e *Engine) ActiveBounties() []WantedEntry {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	out := make([]WantedEntry, 0, len(e.bounties))
+	for cid, b := range e.bounties {
+		if b > 0 && e.flags[cid] != store.FlagLawful {
+			out = append(out, WantedEntry{CharID: cid, Flag: string(e.flags[cid]), BountyCopper: b})
+		}
+	}
+	return out
+}
+
+// TickOrangeDecay cools down ORANGE_AGGRESSOR flags after 15 in-game minutes (75 real seconds) unseen.
+func (e *Engine) TickOrangeDecay(ctx context.Context, dtSec float64) {
+	e.mu.Lock()
+	var cleared []string
+	for cid, rem := range e.orangeDecaySec {
+		if e.flags[cid] != store.FlagOrangeAggressor {
+			delete(e.orangeDecaySec, cid)
+			continue
+		}
+		rem -= dtSec
+		if rem <= 0 {
+			e.flags[cid] = store.FlagLawful
+			delete(e.orangeDecaySec, cid)
+			cleared = append(cleared, cid)
+		} else {
+			e.orangeDecaySec[cid] = rem
+		}
+	}
+	e.mu.Unlock()
+	if e.store != nil && e.store.DB() != nil {
+		for _, cid := range cleared {
+			_, _ = e.store.DB().ExecContext(ctx, `UPDATE characters SET criminal_flag = 'LAWFUL' WHERE id = ?`, cid)
+		}
+	}
 }
 
 // RecordAssociation logs party or recent trade pairs to block fake-friend RMT bounty farming.
@@ -170,6 +218,11 @@ func (e *Engine) EvaluateViolence(ctx context.Context, attackerID, victimID stri
 
 	e.flags[attackerID] = newFlag
 	e.bounties[attackerID] += bountyAdd
+	if newFlag == store.FlagOrangeAggressor {
+		e.orangeDecaySec[attackerID] = 75.0
+	} else if newFlag == store.FlagRedPlayer {
+		delete(e.orangeDecaySec, attackerID)
+	}
 	e.mu.Unlock()
 
 	// Persist flag & crime record in ACID database.

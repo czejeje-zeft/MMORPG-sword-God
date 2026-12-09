@@ -130,6 +130,90 @@ func (e *Engine) ActiveDuel(charA, charB string) *DuelSession {
 	return nil
 }
 
+// ConsumeActiveParry returns true and consumes the defender's 180ms Active Parry if currently open.
+// Works uniformly for both PvP and PvE monster attacks!
+func (e *Engine) ConsumeActiveParry(defenderID string, now time.Time) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	st := e.fighters[defenderID]
+	if st == nil || st.ParryOpenedAt.IsZero() {
+		return false
+	}
+	if now.Sub(st.ParryOpenedAt) <= 180*time.Millisecond {
+		st.ParryOpenedAt = time.Time{}
+		return true
+	}
+	return false
+}
+
+// ComputeIncomingDamage applies directional guard/block and equipped ArmorDefense against monster hits.
+func (e *Engine) ComputeIncomingDamage(defender *world.PlayerBody, rawDamage float64, now time.Time) (finalDmg float64, parried bool, blocked bool) {
+	if e.ConsumeActiveParry(defender.CharID, now) {
+		return 0, true, false
+	}
+	e.mu.Lock()
+	st := e.fighterLocked(defender.CharID)
+	isBlocking := st.Blocking && !now.Before(st.StaggerUntil)
+	e.mu.Unlock()
+
+	mitigated := rawDamage * (100.0 / (100.0 + math.Max(0, defender.ArmorDefense)*2.2))
+	if isBlocking {
+		if defender.Stamina >= rawDamage*0.5 {
+			defender.Stamina -= rawDamage * 0.5
+			return mitigated * 0.25, false, true
+		}
+		defender.Stamina = 0
+		e.mu.Lock()
+		e.fighterLocked(defender.CharID).StaggerUntil = now.Add(900 * time.Millisecond)
+		e.mu.Unlock()
+	}
+	return mitigated, false, false
+}
+
+// PreparePlayerSkillStrike validates stamina, stagger, and skill mastery for PvE strikes against monsters.
+func (e *Engine) PreparePlayerSkillStrike(attacker *world.PlayerBody, skillID string, attackerSkillLevel int, weaponBaseDamage float64, monsterStaggered bool, now time.Time) (spec SwordSkillSpec, dmg float64, err error) {
+	spec, ok := SwordSkills[skillID]
+	if !ok {
+		return spec, 0, errors.New("unknown sword skill: " + skillID)
+	}
+	if attackerSkillLevel < spec.RequiredLevel {
+		return spec, 0, errors.New("insufficient mastery level for sword skill")
+	}
+	if !attacker.Alive {
+		return spec, 0, errors.New("combatant is dead")
+	}
+
+	e.mu.Lock()
+	attState := e.fighterLocked(attacker.CharID)
+	if now.Before(attState.StaggerUntil) {
+		e.mu.Unlock()
+		return spec, 0, errors.New("attacker is poise-staggered")
+	}
+	e.mu.Unlock()
+
+	stamCost := spec.StaminaCost * (1.0 - float64(attackerSkillLevel)*0.0025)
+	if attacker.Stamina < stamCost {
+		return spec, 0, errors.New("insufficient stamina")
+	}
+	attacker.Stamina -= stamCost
+
+	if weaponBaseDamage <= 0 {
+		weaponBaseDamage = 12.0
+	}
+	dmg = weaponBaseDamage * spec.DamageMult * (1.0 + float64(attackerSkillLevel)*0.0085)
+	if monsterStaggered {
+		dmg *= 1.45
+	}
+	return spec, dmg, nil
+}
+
+// StaggerFighter applies a brief poise stagger (e.g., when Ashen Knight boss parries a reckless swing!).
+func (e *Engine) StaggerFighter(charID string, dur time.Duration, now time.Time) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.fighterLocked(charID).StaggerUntil = now.Add(dur)
+}
+
 // ResolvePlayerStrike executes an authoritative melee/Sword-Skill strike from attacker onto defender.
 // Honors:
 //   - 180ms Active Parry window -> 0 damage + 1.1s Poise Break stagger on attacker!

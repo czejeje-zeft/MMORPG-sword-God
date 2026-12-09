@@ -14,32 +14,38 @@ type MoveInput struct {
 
 // PlayerBody holds authoritative real-time movement & 6-meter biological survival state.
 type PlayerBody struct {
-	CharID         string  `json:"char_id"`
-	Name           string  `json:"name"`
-	InnateTrait    string  `json:"innate_trait"`
-	X              float64 `json:"x"`
-	Y              float64 `json:"y"`
-	Z              float64 `json:"z"`
-	Yaw            float64 `json:"yaw"`
-	HP             float64 `json:"hp"`
-	MaxHP          float64 `json:"max_hp"`
-	Stamina        float64 `json:"stamina"`
-	MaxStamina     float64 `json:"max_stamina"`
-	Energy         float64 `json:"energy"`   // 0..100; caps MaxStamina!
-	Hunger         float64 `json:"hunger"`   // 0..100
-	Thirst         float64 `json:"thirst"`   // 0..100
-	BleedRate      float64 `json:"bleed"`    // HP/sec lost when wounded
-	Warmth         float64 `json:"warmth"`   // 0..100
-	CarryWeightKg  float64 `json:"carry_kg"` // physical load including hauled monster corpse
-	HasWarmCloak   bool    `json:"has_warm_cloak"`
-	SeatedTableID  string  `json:"seated_table_id,omitempty"`
-	VulnerableDisc bool    `json:"vulnerable_disconnected"`
-	Alive          bool    `json:"alive"`
+	CharID         string            `json:"char_id"`
+	Name           string            `json:"name"`
+	InnateTrait    string            `json:"innate_trait"`
+	AppearanceJSON string            `json:"appearance_json,omitempty"`
+	Equipment      map[string]string `json:"equipment,omitempty"` // slot -> template_id
+	WeaponDamage   float64           `json:"weapon_damage"`
+	ArmorDefense   float64           `json:"armor_defense"`
+	CarryBonusKg   float64           `json:"carry_bonus_kg"`
+	X              float64           `json:"x"`
+	Y              float64           `json:"y"`
+	Z              float64           `json:"z"`
+	Yaw            float64           `json:"yaw"`
+	HP             float64           `json:"hp"`
+	MaxHP          float64           `json:"max_hp"`
+	Stamina        float64           `json:"stamina"`
+	MaxStamina     float64           `json:"max_stamina"`
+	Energy         float64           `json:"energy"`   // 0..100; caps MaxStamina!
+	Hunger         float64           `json:"hunger"`   // 0..100
+	Thirst         float64           `json:"thirst"`   // 0..100
+	BleedRate      float64           `json:"bleed"`    // HP/sec lost when wounded
+	Warmth         float64           `json:"warmth"`   // 0..100
+	CarryWeightKg  float64           `json:"carry_kg"` // physical load including hauled monster corpse
+	HasWarmCloak   bool              `json:"has_warm_cloak"`
+	SeatedTableID  string            `json:"seated_table_id,omitempty"`
+	CarriedCorpse  string            `json:"carried_corpse_id,omitempty"`
+	VulnerableDisc bool              `json:"vulnerable_disconnected"`
+	Alive          bool              `json:"alive"`
 }
 
 // MaxCarryCapacityKg returns physical carry threshold before heavy encumbrance slows movement.
 func (p *PlayerBody) MaxCarryCapacityKg() float64 {
-	capKg := 45.0
+	capKg := 45.0 + p.CarryBonusKg
 	if p.InnateTrait == "BROAD_SHOULDERS" {
 		capKg += 15.0
 	}

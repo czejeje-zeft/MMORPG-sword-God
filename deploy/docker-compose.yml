@@ -13,6 +13,7 @@ services:
     environment:
       - SGO_ADDR=:7777
       - SGO_DB_DSN=/srv/sgo/data/sgo_world.db
+      - SGO_BOTS=${SGO_BOTS:-0}
     volumes:
       - sgo_world_data:/srv/sgo/data
     mem_limit: 512m

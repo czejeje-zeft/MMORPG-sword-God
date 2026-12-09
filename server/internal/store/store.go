@@ -58,6 +58,7 @@ var (
 
 // AppearanceSpec is permanently locked on One-Time Character Creation.
 type AppearanceSpec struct {
+	PresetID   string  `json:"preset_id,omitempty"`
 	FacePreset string  `json:"face_preset"`
 	EyeColor   string  `json:"eye_color"`
 	HairStyle  string  `json:"hair_style"`
@@ -66,6 +67,7 @@ type AppearanceSpec struct {
 	HeightCm   float64 `json:"height_cm"`
 	Build      string  `json:"build"` // Lean, Balanced, Athletic, Broad
 	Birthmark  string  `json:"birthmark"`
+	OutfitTint string  `json:"outfit_tint,omitempty"`
 }
 
 // CharacterRecord mirrors the persistent character row.
@@ -395,6 +397,26 @@ func (s *Store) CreateAccount(ctx context.Context, username string) (string, err
 		return "", err
 	}
 	return id, nil
+}
+
+// GetOrCreateAccount returns existing account ID for username, or creates one atomically.
+func (s *Store) GetOrCreateAccount(ctx context.Context, username string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM accounts WHERE username = ?`, username).Scan(&id)
+	if err == nil {
+		return id, false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", false, err
+	}
+	id = NewUUIDv7()
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO accounts (id, username) VALUES (?, ?)`, id, username); err != nil {
+		return "", false, err
+	}
+	return id, true, nil
 }
 
 // CreateCharacterOnce enforces One-Time Character Creation (appearance & innate trait locked forever).
@@ -955,4 +977,216 @@ func (s *Store) ListFallen(ctx context.Context, limit int) ([]FallenEntry, error
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// GetLivingCharacterByAccount loads the active living character for an account (if one exists).
+func (s *Store) GetLivingCharacterByAccount(ctx context.Context, accountID string) (*CharacterRecord, bool, error) {
+	s.mu.Lock()
+	var charID string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id FROM characters WHERE account_id = ? AND presence_state != 'DEAD_PERMANENT' LIMIT 1`,
+		accountID,
+	).Scan(&charID)
+	s.mu.Unlock()
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	ch, err := s.GetCharacter(ctx, charID)
+	if err != nil {
+		return nil, false, err
+	}
+	return ch, true, nil
+}
+
+// HadPreviousDeath returns true if this account has at least one fallen character in history.
+func (s *Store) HadPreviousDeath(ctx context.Context, accountID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var cnt int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM characters WHERE account_id = ? AND presence_state = 'DEAD_PERMANENT'`, accountID).Scan(&cnt)
+	return cnt > 0
+}
+
+// WakeCharacter transitions a returning living character back to ONLINE_ACTIVE.
+func (s *Store) WakeCharacter(ctx context.Context, charID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE characters SET presence_state = 'ONLINE_ACTIVE' WHERE id = ? AND presence_state != 'DEAD_PERMANENT'`,
+		charID,
+	)
+	return err
+}
+
+// SyncCharacterVitals saves survival meters and exact coordinates cleanly.
+func (s *Store) SyncCharacterVitals(ctx context.Context, charID string, hp, stamina, energy, hunger, thirst, bleed, warmth, x, y, z, yaw float64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE characters SET hp = ?, stamina = ?, energy = ?, hunger = ?, thirst = ?, bleed_rate = ?, warmth = ?, pos_x = ?, pos_y = ?, pos_z = ?, yaw = ?
+		 WHERE id = ? AND presence_state != 'DEAD_PERMANENT'`,
+		hp, stamina, energy, hunger, thirst, bleed, warmth, x, y, z, yaw, charID,
+	)
+	return err
+}
+
+// EquipItemAtomic equips or unequips an owned UUIDv7 item in `targetSlot`, unequipping any prior item in that slot.
+func (s *Store) EquipItemAtomic(ctx context.Context, charID, itemUUID, targetSlot string, equip bool) (ItemInstance, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ItemInstance{}, err
+	}
+	defer tx.Rollback()
+
+	var it ItemInstance
+	err = tx.QueryRowContext(ctx,
+		`SELECT item_uuid, template_id, name, category, equip_slot, owner_entity_id, container_type, quantity, durability, freshness, quality_grade, weight_kg, crafter_id
+		 FROM item_instances WHERE item_uuid = ? AND owner_entity_id = ?`,
+		itemUUID, charID,
+	).Scan(&it.ItemUUID, &it.TemplateID, &it.Name, &it.Category, &it.EquipSlot, &it.OwnerEntityID, &it.ContainerType, &it.Quantity, &it.Durability, &it.Freshness, &it.QualityGrade, &it.WeightKg, &it.CrafterID)
+	if err != nil {
+		return ItemInstance{}, ErrItemOwnershipMismatch
+	}
+	if equip {
+		if targetSlot == "" {
+			return ItemInstance{}, errors.New("item is not equippable")
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE item_instances SET container_type = 'PLAYER_BAG', equip_slot = ''
+			 WHERE owner_entity_id = ? AND container_type = 'PLAYER_EQUIP' AND equip_slot = ?`,
+			charID, targetSlot,
+		); err != nil {
+			return ItemInstance{}, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE item_instances SET container_type = 'PLAYER_EQUIP', equip_slot = ? WHERE item_uuid = ?`,
+			targetSlot, itemUUID,
+		); err != nil {
+			return ItemInstance{}, err
+		}
+		it.ContainerType = "PLAYER_EQUIP"
+		it.EquipSlot = targetSlot
+	} else {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE item_instances SET container_type = 'PLAYER_BAG', equip_slot = '' WHERE item_uuid = ?`,
+			itemUUID,
+		); err != nil {
+			return ItemInstance{}, err
+		}
+		it.ContainerType = "PLAYER_BAG"
+		it.EquipSlot = ""
+	}
+	if err := tx.Commit(); err != nil {
+		return ItemInstance{}, err
+	}
+	return it, nil
+}
+
+// ConsumeItemAtomic decrements quantity or removes a single item instance owned by charID.
+func (s *Store) ConsumeItemAtomic(ctx context.Context, charID, itemUUID string) (ItemInstance, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ItemInstance{}, err
+	}
+	defer tx.Rollback()
+
+	var it ItemInstance
+	err = tx.QueryRowContext(ctx,
+		`SELECT item_uuid, template_id, name, category, equip_slot, owner_entity_id, container_type, quantity, durability, freshness, quality_grade, weight_kg, crafter_id
+		 FROM item_instances WHERE item_uuid = ? AND owner_entity_id = ?`,
+		itemUUID, charID,
+	).Scan(&it.ItemUUID, &it.TemplateID, &it.Name, &it.Category, &it.EquipSlot, &it.OwnerEntityID, &it.ContainerType, &it.Quantity, &it.Durability, &it.Freshness, &it.QualityGrade, &it.WeightKg, &it.CrafterID)
+	if err != nil {
+		return ItemInstance{}, ErrItemOwnershipMismatch
+	}
+	if it.Quantity > 1 {
+		if _, err := tx.ExecContext(ctx, `UPDATE item_instances SET quantity = quantity - 1 WHERE item_uuid = ?`, itemUUID); err != nil {
+			return ItemInstance{}, err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM item_instances WHERE item_uuid = ?`, itemUUID); err != nil {
+			return ItemInstance{}, err
+		}
+	}
+	return it, tx.Commit()
+}
+
+// MotelRoomInfo summarizes one of the 40 physical rooms at Traveler's Rest Motel.
+type MotelRoomInfo struct {
+	RoomNumber      int    `json:"room_number"`
+	Tier            string `json:"tier"`
+	DailyRateCopper int64  `json:"daily_rate_copper"`
+	Occupied        bool   `json:"occupied"`
+	IsMine          bool   `json:"is_mine"`
+}
+
+// ListMotelRooms returns availability and pricing for all 40 Motel rooms.
+func (s *Store) ListMotelRooms(ctx context.Context, charID string) ([]MotelRoomInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT room_number, tier, daily_rate_copper, tenant_char_id FROM motel_leases ORDER BY room_number ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]MotelRoomInfo, 0, 40)
+	for rows.Next() {
+		var r MotelRoomInfo
+		var tenant sql.NullString
+		if err := rows.Scan(&r.RoomNumber, &r.Tier, &r.DailyRateCopper, &tenant); err != nil {
+			return nil, err
+		}
+		r.Occupied = tenant.Valid && tenant.String != ""
+		r.IsMine = tenant.Valid && tenant.String == charID
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// TransferAllCorpseLoot atomically moves all UUIDv7 items and carried coin from a fallen player's corpse to looterCharID.
+func (s *Store) TransferAllCorpseLoot(ctx context.Context, corpseID, looterCharID string) (int, int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx,
+		`UPDATE item_instances SET owner_entity_id = ?, container_type = 'PLAYER_BAG', equip_slot = ''
+		 WHERE owner_entity_id = ?`,
+		looterCharID, corpseID,
+	)
+	if err != nil {
+		return 0, 0, err
+	}
+	movedItems, _ := res.RowsAffected()
+
+	var corpseCoins int64
+	corpseAcct := CorpseAccountID(corpseID)
+	err = tx.QueryRowContext(ctx, `SELECT balance_copper FROM economy_accounts WHERE id = ?`, corpseAcct).Scan(&corpseCoins)
+	if err == nil && corpseCoins > 0 {
+		if err := transferTx(ctx, tx, NewUUIDv7(), corpseAcct, PurseAccountID(looterCharID), corpseCoins, "CORPSE_LOOT", corpseID); err != nil {
+			return 0, 0, err
+		}
+	} else {
+		corpseCoins = 0
+	}
+
+	return int(movedItems), corpseCoins, tx.Commit()
 }

@@ -152,12 +152,12 @@ func NewSociety(ctx context.Context, st *store.Store, grid *world.SpatialGrid) (
 		{RoleHunterFisher, 6, 28, world.Rect2D{MinX: -680, MaxX: -560, MinZ: -200, MaxZ: 200}, 0, 0, 380, map[string]int{"raw_venison": 4}},
 		{RoleButcher, 4, 38, world.ButcherRect, 0, 0, 4500, map[string]int{"raw_boar_meat": 16, "smoked_boar_jerky": 14}},
 		{RoleMillerBaker, 4, 35, world.MillBakeryRect, 0, 0, 2200, map[string]int{"bread_village_loaf": 28}},
-		{RoleBlacksmith, 5, 42, world.BlacksmithRect, 0, 0, 6500, map[string]int{"sword_iron_long": 5, "iron_ore": 12}},
-		{RoleTannerTailor, 5, 33, world.TannerTailorRect, 0, 0, 3200, map[string]int{"cloak_wolf_hide": 4, "wolf_pelt_intact": 6}},
-		{RoleAlchemistHealer, 4, 44, world.AlchemistRect, 0, 0, 3000, map[string]int{"coagulant_salve": 12, "crimson_bloodroot": 4}},
-		{RoleCarpenter, 3, 37, world.Rect2D{MinX: 240, MaxX: 300, MinZ: 40, MaxZ: 100}, 0, 0, 1200, map[string]int{"sword_wooden_dojo": 10}},
-		{RoleMarketVendor, 14, 31, world.GrandMarketRect, 0, 0, 2600, map[string]int{"bread_village_loaf": 12, "carrot_bundle": 12, "smoked_boar_jerky": 8}},
-		{RoleRestaurantStaff, 6, 29, world.RestaurantRect, 0, 0, 3800, map[string]int{"hearty_boar_stew": 18, "spiced_ale_mug": 30}},
+		{RoleBlacksmith, 5, 42, world.BlacksmithRect, 0, 0, 6500, map[string]int{"sword_wooden_dojo": 6, "sword_iron_long": 5, "shield_oak_kite": 4, "chest_iron_brigandine": 3, "boots_iron_shod": 4, "gloves_steel_gauntlets": 3, "belt_scabbard_cross": 4, "iron_ore": 12}},
+		{RoleTannerTailor, 5, 33, world.TannerTailorRect, 0, 0, 3200, map[string]int{"tunic_crimson_duelist": 3, "tunic_ranger_moss": 4, "trousers_wool_travel": 6, "trousers_leather_scout": 4, "boots_leather_worn": 6, "chest_boar_leather": 3, "cloak_traveler_wool": 5, "cloak_wolf_hide": 4, "gloves_leather_wraps": 5, "backpack_explorer_pack": 5, "backpack_pelt_sling": 3, "wolf_pelt_intact": 6}},
+		{RoleAlchemistHealer, 4, 44, world.AlchemistRect, 0, 0, 3000, map[string]int{"coagulant_salve": 12, "potion_slime_gel": 10, "bandage_linen": 20, "crimson_bloodroot": 4}},
+		{RoleCarpenter, 3, 37, world.Rect2D{MinX: 240, MaxX: 300, MinZ: 40, MaxZ: 100}, 0, 0, 1200, map[string]int{"sword_wooden_dojo": 10, "bow_ashwood_hunter": 4, "shield_oak_kite": 4}},
+		{RoleMarketVendor, 14, 31, world.GrandMarketRect, 0, 0, 2600, map[string]int{"bread_village_loaf": 12, "carrot_bundle": 12, "smoked_boar_jerky": 8, "bandage_linen": 10, "cloak_traveler_wool": 3, "backpack_explorer_pack": 3}},
+		{RoleRestaurantStaff, 6, 29, world.RestaurantRect, 0, 0, 3800, map[string]int{"hearty_boar_stew": 18, "spiced_ale_mug": 30, "bread_village_loaf": 16, "smoked_boar_jerky": 10}},
 		{RoleMotelStaff, 4, 36, world.MotelRect, 0, 0, 1800, nil},
 		{RolePorter, 4, 24, world.GrandMarketRect, -35, 10, 260, nil},
 		{RoleElderHomemaker, 10, 58, world.PlazaCenterRect(), 0, 0, 400, nil},
@@ -555,4 +555,213 @@ func (s *Society) DispatchKnightsToCrime(criminalCharID string, crimeX, crimeZ f
 		}
 	}
 	return dispatched
+}
+
+// ShopMenuItem describes a physical item currently stocked by an NPC with dynamic supply/demand pricing.
+type ShopMenuItem struct {
+	TemplateID string `json:"template_id"`
+	Name       string `json:"name"`
+	Category   string `json:"category"`
+	EquipSlot  string `json:"equip_slot,omitempty"`
+	Stock      int    `json:"stock"`
+	PriceCopper int64 `json:"price_copper"`
+}
+
+// InspectNPCMenu returns live finite wallet, inventory & dynamic prices for an NPC merchant/artisan/waitstaff.
+func (s *Society) InspectNPCMenu(ctx context.Context, npcID string) (res *Resident, wallet int64, items []ShopMenuItem, err error) {
+	s.mu.RLock()
+	r, ok := s.byID[npcID]
+	if !ok {
+		s.mu.RUnlock()
+		return nil, 0, nil, errors.New("NPC not found")
+	}
+	copyInv := make(map[string]int, len(r.Inventory))
+	for k, v := range r.Inventory {
+		copyInv[k] = v
+	}
+	copyTgt := make(map[string]int, len(r.TargetStock))
+	for k, v := range r.TargetStock {
+		copyTgt[k] = v
+	}
+	tax := s.villageTax
+	s.mu.RUnlock()
+
+	wallet, _ = s.store.BalanceOf(ctx, r.WalletID)
+	items = make([]ShopMenuItem, 0, len(copyInv))
+	for tid, qty := range copyInv {
+		if qty <= 0 {
+			continue
+		}
+		tpl, ok := economy.Catalog[tid]
+		if !ok {
+			continue
+		}
+		tgt := copyTgt[tid]
+		if tgt <= 0 {
+			tgt = qty
+		}
+		p := economy.DynamicSellPrice(tpl.BaseCopper, tgt, qty, tpl.Elasticity, 1.0, tax)
+		items = append(items, ShopMenuItem{
+			TemplateID:  tid,
+			Name:        tpl.Name,
+			Category:    tpl.Category,
+			EquipSlot:   tpl.EquipSlot,
+			Stock:       qty,
+			PriceCopper: p,
+		})
+	}
+	return r, wallet, items, nil
+}
+
+// BuyItemFromNPC purchases one unit of physical stock from an NPC via double-entry ledger + spawns UUIDv7 item.
+func (s *Society) BuyItemFromNPC(ctx context.Context, charID, npcID, templateID string) (int64, store.ItemInstance, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	r, ok := s.byID[npcID]
+	if !ok {
+		return 0, store.ItemInstance{}, errors.New("NPC not found")
+	}
+	if r.Inventory[templateID] <= 0 {
+		return 0, store.ItemInstance{}, errors.New("item out of stock at this merchant")
+	}
+	tpl, ok := economy.Catalog[templateID]
+	if !ok {
+		return 0, store.ItemInstance{}, errors.New("unknown item template")
+	}
+	tgt := r.TargetStock[templateID]
+	if tgt <= 0 {
+		tgt = r.Inventory[templateID]
+	}
+	price := economy.DynamicSellPrice(tpl.BaseCopper, tgt, r.Inventory[templateID], tpl.Elasticity, 1.0, s.villageTax)
+	tax := int64(math.Round(float64(price) * s.villageTax))
+	net := price - tax
+	txGroup := store.NewUUIDv7()
+
+	if err := s.store.TransferCopper(ctx, txGroup, store.PurseAccountID(charID), r.WalletID, net, "TRADE", templateID); err != nil {
+		return 0, store.ItemInstance{}, err
+	}
+	if tax > 0 {
+		if err := s.store.TransferCopper(ctx, txGroup, store.PurseAccountID(charID), store.AccountVillageTreasury, tax, "TAX", templateID); err != nil {
+			return 0, store.ItemInstance{}, err
+		}
+	}
+	r.Inventory[templateID]--
+
+	it := store.ItemInstance{
+		ItemUUID:      store.NewUUIDv7(),
+		TemplateID:    tpl.ID,
+		Name:          tpl.Name,
+		Category:      tpl.Category,
+		EquipSlot:     "",
+		OwnerEntityID: charID,
+		ContainerType: "PLAYER_BAG",
+		Quantity:      1,
+		Durability:    100,
+		Freshness:     100,
+		QualityGrade:  1.0,
+		WeightKg:      tpl.WeightKg,
+		CrafterID:     r.ID,
+	}
+	if _, err := s.store.CreateItemInstance(ctx, it); err != nil {
+		return 0, store.ItemInstance{}, err
+	}
+	return price, it, nil
+}
+
+// SellItemToNPC sells an owned UUIDv7 item (looted weapon, artifact, pelt, or material) to an NPC paid from the NPC's finite wallet.
+func (s *Society) SellItemToNPC(ctx context.Context, charID, npcID, itemUUID string, barteringLv int, silverTongue bool) (int64, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	r, ok := s.byID[npcID]
+	if !ok {
+		return 0, "", errors.New("NPC not found")
+	}
+	it, err := s.store.ConsumeItemAtomic(ctx, charID, itemUUID)
+	if err != nil {
+		return 0, "", err
+	}
+	tpl, ok := economy.Catalog[it.TemplateID]
+	if !ok {
+		return 0, "", errors.New("item template cannot be appraised")
+	}
+	curStock := r.Inventory[tpl.ID]
+	tgt := r.TargetStock[tpl.ID]
+	if tgt <= 0 {
+		tgt = 6
+	}
+	sellAnchor := economy.DynamicSellPrice(tpl.BaseCopper, tgt, curStock, tpl.Elasticity, it.QualityGrade, s.villageTax)
+	offer := economy.DynamicBuyOffer(sellAnchor, barteringLv, silverTongue, it.Freshness)
+
+	if err := s.store.TransferCopper(ctx, "", r.WalletID, store.PurseAccountID(charID), offer, "TRADE", tpl.ID); err != nil {
+		// Refund consumed item if merchant wallet cannot afford it!
+		_, _ = s.store.CreateItemInstance(ctx, it)
+		return 0, "", fmt.Errorf("merchant %s lacks coin right now: %w", r.Name, err)
+	}
+	r.Inventory[tpl.ID]++
+	return offer, it.Name, nil
+}
+
+// MintOreAtChief smelts raw Iron/Silver/Gold Ore at the Village Mint (the ONLY legal currency faucet) and pays the miner.
+func (s *Society) MintOreAtChief(ctx context.Context, charID, itemUUID string) (int64, string, error) {
+	it, err := s.store.ConsumeItemAtomic(ctx, charID, itemUUID)
+	if err != nil {
+		return 0, "", err
+	}
+	tpl, ok := economy.Catalog[it.TemplateID]
+	if !ok || tpl.Category != "ORE" {
+		_, _ = s.store.CreateItemInstance(ctx, it)
+		return 0, "", errors.New("only raw Iron, Silver, or Gold Ore can be smelted at the Village Mint")
+	}
+	mintValue := tpl.BaseCopper
+	if err := s.store.MintOreToTreasury(ctx, mintValue, it.ItemUUID); err != nil {
+		return 0, "", err
+	}
+	minerShare := (mintValue * 85) / 100
+	if minerShare < 1 {
+		minerShare = 1
+	}
+	if err := s.store.TransferCopper(ctx, "", store.AccountVillageTreasury, store.PurseAccountID(charID), minerShare, "MINT_PAYOUT", it.TemplateID); err != nil {
+		return 0, "", err
+	}
+	return minerShare, tpl.Name, nil
+}
+
+// KnightStrike reports an active Knight Guard strike against a witnessed Red/Orange criminal.
+type KnightStrike struct {
+	KnightID   string
+	KnightName string
+	TargetID   string
+	Damage     float64
+}
+
+// UpdateKnightPursuit keeps pursuing Knights locked onto moving criminals and emits melee strikes within 2.8m.
+func (s *Society) UpdateKnightPursuit(players map[string]*world.PlayerBody, flagFn func(string) store.CriminalFlag) []KnightStrike {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var strikes []KnightStrike
+	for _, r := range s.residents {
+		if r.Activity != ActPursuingCrim || r.PursuitTarget == "" {
+			continue
+		}
+		p, ok := players[r.PursuitTarget]
+		if !ok || !p.Alive || flagFn(r.PursuitTarget) == store.FlagLawful {
+			r.Activity = ActPatrolling
+			r.PursuitTarget = ""
+			continue
+		}
+		r.TargetX = p.X
+		r.TargetZ = p.Z
+		if math.Hypot(p.X-r.X, p.Z-r.Z) <= 2.8 {
+			strikes = append(strikes, KnightStrike{
+				KnightID:   r.ID,
+				KnightName: r.Name,
+				TargetID:   p.CharID,
+				Damage:     28.0,
+			})
+		}
+	}
+	return strikes
 }

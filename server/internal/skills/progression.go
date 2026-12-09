@@ -153,6 +153,7 @@ func (e *Engine) SetFocusSkills(charID string, skillIDs []string) error {
 	m := e.ensureCharLocked(charID)
 	for _, p := range m {
 		p.IsFocused = false
+		e.persistSkillLocked(charID, p)
 	}
 	for _, id := range skillIDs {
 		p := m[id]
@@ -161,8 +162,136 @@ func (e *Engine) SetFocusSkills(charID string, skillIDs []string) error {
 			m[id] = p
 		}
 		p.IsFocused = true
+		e.persistSkillLocked(charID, p)
 	}
 	return nil
+}
+
+func (e *Engine) persistSkillLocked(charID string, p *SkillProgress) {
+	if e.store == nil || e.store.DB() == nil {
+		return
+	}
+	foc := 0
+	if p.IsFocused {
+		foc = 1
+	}
+	_, _ = e.store.DB().Exec(
+		`INSERT INTO character_skills (char_id, skill_id, level, xp, is_focused)
+		 VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT(char_id, skill_id) DO UPDATE SET level = excluded.level, xp = excluded.xp, is_focused = excluded.is_focused`,
+		charID, p.SkillID, p.Level, p.XP, foc,
+	)
+}
+
+// LoadCharacter hydrates saved skill mastery from SQLite when a living character logs back in.
+func (e *Engine) LoadCharacter(ctx context.Context, charID string) error {
+	if e.store == nil || e.store.DB() == nil {
+		return nil
+	}
+	rows, err := e.store.DB().QueryContext(ctx,
+		`SELECT skill_id, level, xp, is_focused FROM character_skills WHERE char_id = ?`, charID,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m := e.ensureCharLocked(charID)
+	for rows.Next() {
+		var sid string
+		var lv, foc int
+		var xp float64
+		if err := rows.Scan(&sid, &lv, &xp, &foc); err == nil {
+			m[sid] = &SkillProgress{SkillID: sid, Level: lv, XP: xp, IsFocused: foc == 1}
+		}
+	}
+	return rows.Err()
+}
+
+// SkillView represents a UI-ready skill row for S_SKILLS_SYNC.
+type SkillView struct {
+	SkillID     string  `json:"skill_id"`
+	Name        string  `json:"name"`
+	Discipline  string  `json:"discipline"`
+	Level       int     `json:"level"`
+	XP          float64 `json:"xp"`
+	XPNext      float64 `json:"xp_next"`
+	IsFocused   bool    `json:"is_focused"`
+	MasteryTier string  `json:"mastery_tier"`
+}
+
+// Snapshot returns all 27 skills, focused IDs, and unlocked World-Capped Unique Meta Skills.
+func (e *Engine) Snapshot(ctx context.Context, charID string) ([]SkillView, []string, []string) {
+	e.mu.RLock()
+	m := e.skills[charID]
+	views := make([]SkillView, 0, len(AllSkills))
+	var focused []string
+	for id, def := range AllSkills {
+		lv := 0
+		xp := 0.0
+		isF := false
+		if m != nil {
+			if p := m[id]; p != nil {
+				lv = p.Level
+				xp = p.XP
+				isF = p.IsFocused
+			}
+		}
+		if isF {
+			focused = append(focused, id)
+		}
+		views = append(views, SkillView{
+			SkillID:     id,
+			Name:        def.Name,
+			Discipline:  string(def.Discipline),
+			Level:       lv,
+			XP:          xp,
+			XPNext:      XPRequired(lv),
+			IsFocused:   isF,
+			MasteryTier: MasteryTier(lv),
+		})
+	}
+	e.mu.RUnlock()
+
+	var uniques []string
+	if e.store != nil && e.store.DB() != nil {
+		rows, err := e.store.DB().QueryContext(ctx,
+			`SELECT unique_skill_id FROM unique_skills_registry WHERE holder_char_id = ?`, charID,
+		)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var uid string
+				if rows.Scan(&uid) == nil {
+					uniques = append(uniques, uid)
+				}
+			}
+		}
+	}
+	return views, focused, uniques
+}
+
+// HighestTitle returns the character's proudest Mastery Title for Hall of the Fallen inscriptions.
+func (e *Engine) HighestTitle(charID string) string {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	m := e.skills[charID]
+	bestLv := 0
+	bestName := "Adventurer"
+	for id, p := range m {
+		if p.Level > bestLv {
+			bestLv = p.Level
+			if def, ok := AllSkills[id]; ok {
+				bestName = def.Name
+			}
+		}
+	}
+	if bestLv == 0 {
+		return "Novice Adventurer"
+	}
+	return MasteryTier(bestLv) + " (" + bestName + ")"
 }
 
 // LevelOf returns a character's current level in skillID.
@@ -179,12 +308,15 @@ func (e *Engine) LevelOf(charID, skillID string) int {
 
 // PracticeResult summarizes a skill practice/training XP award.
 type PracticeResult struct {
-	SkillID     string  `json:"skill_id"`
-	XPGained    float64 `json:"xp_gained"`
-	NewLevel    int     `json:"new_level"`
-	LeveledUp   bool    `json:"leveled_up"`
-	MasteryTier string  `json:"mastery_tier"`
-	CappedBySafe bool   `json:"capped_by_safe_training"`
+	SkillID      string  `json:"skill_id"`
+	XPGained     float64 `json:"xp_gained"`
+	NewLevel     int     `json:"new_level"`
+	LeveledUp    bool    `json:"leveled_up"`
+	MasteryTier  string  `json:"mastery_tier"`
+	CappedBySafe bool    `json:"capped_by_safe_training"`
+	XP           float64 `json:"xp"`
+	XPNext       float64 `json:"xp_next"`
+	IsFocused    bool    `json:"focused"`
 }
 
 // AwardPractice grants organic Skill-By-Doing XP.
@@ -204,7 +336,7 @@ func (e *Engine) AwardPractice(charID, skillID string, baseXP float64, challenge
 		m[skillID] = p
 	}
 	if p.Level >= 100 {
-		return PracticeResult{SkillID: skillID, NewLevel: 100, MasteryTier: MasteryTier(100)}, nil
+		return PracticeResult{SkillID: skillID, NewLevel: 100, MasteryTier: MasteryTier(100), XPNext: XPRequired(100), IsFocused: p.IsFocused}, nil
 	}
 
 	// Safe Academy / Dojo foundation cap (Lv 25).
@@ -214,6 +346,9 @@ func (e *Engine) AwardPractice(charID, skillID string, baseXP float64, challenge
 			NewLevel:     p.Level,
 			MasteryTier:  MasteryTier(p.Level),
 			CappedBySafe: true,
+			XP:           p.XP,
+			XPNext:       XPRequired(p.Level),
+			IsFocused:    p.IsFocused,
 		}, nil
 	}
 
@@ -246,6 +381,7 @@ func (e *Engine) AwardPractice(charID, skillID string, baseXP float64, challenge
 		p.Level++
 		leveled = true
 	}
+	e.persistSkillLocked(charID, p)
 
 	return PracticeResult{
 		SkillID:     skillID,
@@ -253,6 +389,9 @@ func (e *Engine) AwardPractice(charID, skillID string, baseXP float64, challenge
 		NewLevel:    p.Level,
 		LeveledUp:   leveled,
 		MasteryTier: MasteryTier(p.Level),
+		XP:          p.XP,
+		XPNext:      XPRequired(p.Level),
+		IsFocused:   p.IsFocused,
 	}, nil
 }
 

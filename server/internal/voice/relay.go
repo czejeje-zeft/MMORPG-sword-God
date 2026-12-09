@@ -205,6 +205,22 @@ func (r *Relay) ActivateCombatVoice(charA, charB string, now time.Time) *ActiveC
 	return ch
 }
 
+// EndSocialTalk gracefully closes an active open-world talk session requested by either participant.
+func (r *Relay) EndSocialTalk(sessionID, charID string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ch, ok := r.socialChannels[sessionID]
+	if !ok || !ch.Members[charID] {
+		return nil
+	}
+	peers := make([]string, 0, len(ch.Members))
+	for m := range ch.Members {
+		peers = append(peers, m)
+	}
+	delete(r.socialChannels, sessionID)
+	return peers
+}
+
 // SweepMaintenance expires old combat channels (>15s idle) and closes social talks if participants walk >15m apart.
 func (r *Relay) SweepMaintenance(positions map[string]world.Vec3, now time.Time) {
 	r.mu.Lock()

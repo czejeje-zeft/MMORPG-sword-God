@@ -74,11 +74,15 @@ var (
 	GrandMarketRect   = Rect2D{ID: "grand_market", Name: "Grand Market (Pasar)", MinX: 110, MaxX: 330, MinZ: -240, MaxZ: -70}
 	RestaurantRect    = Rect2D{ID: "restaurant", Name: "The Golden Hearth Restaurant", MinX: -240, MaxX: -110, MinZ: -170, MaxZ: -75}
 	MotelRect         = Rect2D{ID: "motel", Name: "Traveler's Rest Motel", MinX: -340, MaxX: -190, MinZ: -280, MaxZ: -185}
-	ButcherRect       = Rect2D{ID: "butcher", Name: "Butcher Abattoir & Smokehouse", MinX: 310, MaxX: 390, MinZ: -60, MaxZ: 20}
+	ButcherRect       = Rect2D{ID: "butcher", Name: "Butcher Abattoir & Smokehouse", MinX: 310, MaxX: 390, MinZ: -105, MaxZ: -35}
 	BlacksmithRect    = Rect2D{ID: "blacksmith", Name: "Blacksmith Forge & Smelter", MinX: 310, MaxX: 400, MinZ: 35, MaxZ: 115}
-	AlchemistRect     = Rect2D{ID: "alchemist", Name: "Alchemist Apothecary & Clinic", MinX: -390, MaxX: -290, MinZ: -60, MaxZ: 40}
+	AlchemistRect     = Rect2D{ID: "alchemist", Name: "Alchemist Apothecary & Clinic", MinX: -390, MaxX: -290, MinZ: 35, MaxZ: 115}
 	MillBakeryRect    = Rect2D{ID: "mill_bakery", Name: "Windmill & Bakery", MinX: 220, MaxX: 300, MinZ: -340, MaxZ: -260}
 	TannerTailorRect  = Rect2D{ID: "tanner_tailor", Name: "Tannery & Tailor Guild", MinX: 390, MaxX: 465, MinZ: -130, MaxZ: -50}
+
+	// Scenic Emerald River bridges (crossings clear of swimming penalty!).
+	RiverBridgeWestRoad = Rect2D{ID: "bridge_west", Name: "Emerald River West Bridge", MinX: -960, MaxX: -800, MinZ: -6, MaxZ: 6}
+	RiverBridgeSouth    = Rect2D{ID: "bridge_south", Name: "Emerald River Caravan Bridge", MinX: -1055, MaxX: -885, MinZ: -466, MaxZ: -454}
 
 	// Four fortified village gates (each 24m wide passage through the 6m palisade wall at ±500m).
 	VillageGates = []Vec3{
@@ -179,8 +183,16 @@ func IsInsideVillage(x, z float64) bool {
 	return math.Abs(x) <= VillageHalfExtent && math.Abs(z) <= VillageHalfExtent
 }
 
-// IsInWater returns true if terrain height at (x, z) is submerged beneath Emerald River / Misty Lake.
+// IsOnBridge returns true if (x, z) stands atop one of the Emerald River crossings.
+func IsOnBridge(x, z float64) bool {
+	return RiverBridgeWestRoad.Contains(x, z) || RiverBridgeSouth.Contains(x, z)
+}
+
+// IsInWater returns true if terrain height at (x, z) is submerged beneath Emerald River / Misty Lake (unless on a bridge).
 func IsInWater(x, z float64) bool {
+	if IsOnBridge(x, z) {
+		return false
+	}
 	return HeightAt(x, z) < WaterLevelMeters
 }
 

@@ -61,3 +61,46 @@ func Test24MonsterSpeciesEcologyBloodScentAndCorpses(t *testing.T) {
 		t.Fatalf("unexpected field-butcher output: id=%s qty=%d grade=%.2f err=%v", yieldID, qty, grade, err)
 	}
 }
+
+func Test24SpeciesWeaponArtifactLootRespawnAndBossParry(t *testing.T) {
+	for _, sp := range All24Species {
+		if len(SpeciesLootTable[sp.ID]) == 0 {
+			t.Fatalf("species %s missing loot table", sp.ID)
+		}
+	}
+	grid := world.NewSpatialGrid()
+	eco := NewEcosystem(grid)
+
+	// Locate The Ashen Knight boss and verify Active Parry & guaranteed Relic Weapon/Artifact drop!
+	var ashen *Entity
+	for _, m := range eco.monsters {
+		if m.Spec.ID == "boss_ashen_knight" {
+			ashen = m
+			break
+		}
+	}
+	if ashen == nil {
+		t.Fatal("expected boss_ashen_knight")
+	}
+
+	// Advance clock into boss's ParryWindow (4.3s) and verify a normal slash gets parried!
+	ashen.ParryCycle = 4.4
+	ashen.ParryActive = true
+	parried, killed, _ := eco.ApplyPlayerStrike(ashen.ID, "hero_1", 100, false)
+	if !parried || killed {
+		t.Fatalf("expected Ashen Knight to active-parry normal attack, parried=%v killed=%v", parried, killed)
+	}
+
+	// Unparryable Vorpal Strike / stagger finishes boss -> drops Relic Greatsword + Crest of the Sword God Artifact!
+	_, killed, bossCorpse := eco.ApplyPlayerStrike(ashen.ID, "hero_1", 5000, true)
+	if !killed || bossCorpse == nil || len(bossCorpse.Drops) < 3 {
+		t.Fatalf("expected Ashen Knight death with relic drops, killed=%v corpse=%+v", killed, bossCorpse)
+	}
+
+	// Advance time past Boss respawn timer -> boss ecologically respawns cleanly!
+	clk := world.NewClock().Snapshot()
+	eco.Tick(ashen.Spec.RespawnSec+1.0, nil, clk)
+	if ashen.State == StateDead || ashen.HP != ashen.Spec.MaxHP {
+		t.Fatalf("expected ecological boss respawn, state=%s hp=%.1f", ashen.State, ashen.HP)
+	}
+}
