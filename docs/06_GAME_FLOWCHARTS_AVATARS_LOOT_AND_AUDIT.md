@@ -162,3 +162,39 @@ Every monster drops physical weighted resources AND has an authentic chance to d
 | 22. **BOSS: Root-Bound Guardian** | Dungeon 1 | Colossal root-stone golem | Silver Cache & Heart-Root | `rapier_lambent_light`, **`artifact_heart_root_core`** |
 | 23. **BOSS: War-Chief Krag** | Dungeon 2 | Horned skull-helm warlord | Pure Silver Ore Cache | **`cleaver_warchief_krag`**, **`artifact_goblin_warhorn`** |
 | 24. **BOSS: The Ashen Knight** | Dungeon 3 | Undead plate duelist (Active Parry!) | Raw Gold & Silver Ore | **`greatsword_ashen_knight`**, **`sword_elucidator_masterwork`**, **`artifact_sword_god_crest`** |
+
+---
+
+## 6. Second-Pass Plan Audit & Revision (Schedule 13 Review of Schedules 0–12)
+
+Re-inspecting the implemented Go server (`server/`) and Godot 4.3+ client (`client/`) end-to-end exposed **9 remaining physical, performance, and gameplay-loop flaws** that did not make sense in live play. Schedules 14 and 15 resolve every single one cleanly:
+
+| # | Second-Pass Audit Finding | Why It Didn't Make Sense | Revision Locked for Schedules 14–15 |
+| :-: | :--- | :--- | :--- |
+| **7** | **House #34 Overlapped Windmill & Bakery + Go/Godot Home Drift** | `DesaPemulaBuilder` placed House #34 at `(264, -331)` directly inside `MillBakeryRect` (`x∈[220,300], z∈[-340,-260]`), and Go `homePosFor` (`-430, 78, -445, 48`) drifted from Godot (`-420, 76, -435, 52`). | Share one exact deterministic `HouseholdPos(hh)` formula (`-420 + col*76`, `-435 + row*52`) between Go & Godot and relocate **Windmill & Bakery** cleanly to `(350, -205)` (`x∈[310,390], z∈[-245,-165]`), clear of all 48 houses and roads. |
+| **8** | **Server Ignored Bridge & Misty Lake Pier Elevations** | `player_sim.go` used `HeightAt()` instead of `SurfaceHeightAt()`, causing players crossing the Emerald River bridges or standing on Misty Lake Pier (`x∈[-842,-814], z∈[-124,-116]`) to count as swimming underwater! | Implement `IsOnPier` and `SurfaceHeightAt` identically in `heightmap.go` and `WorldHeight.gd` so bridges and the pier keep players dry and elevated in sync. |
+| **9** | **Avatar Equipment, Hair & Monsters Froze During Walk/Slash + 20 Hz Lag** | `CharacterAvatar.gd` placed `_visual_node` as a sibling of `_hair_anchor` / `_equip_anchor` / `_weapon_anchor`, so walking and slashing left hair/armor/weapons behind; plus `MainGame.gd` rebuilt all 15 equipment nodes 20 times/sec per remote player! | Parent all layers and monster parts under a shared `_anim_pivot`, dirty-check appearance/equipment updates (eliminating 99.9% of 20 Hz allocations), snap newly spawned entities, animate remote walkers/combat VFX, and fix FPP weapon model switching + slash tween. |
+| **10** | **Creator Premature Close, Missing Potions, & Preset Gaps** | `CharacterCreatorUI` hid before server `S_WELCOME` (locking player out on duplicate name errors) and lacked `anime_06` / `short_crop` options; `DiegeticHUD` checked `MEDICINE` instead of `POTION`, making `coagulant_salve` & `bandage_linen` unusable! | Keep Creator open until `S_WELCOME`, add `anime_06` + `short_crop` + Randomizer, add `"POTION"` to `DiegeticHUD` use actions, display all 11 equip/artifact slots, and add Restaurant Terrace fallback interaction. |
+| **11** | **Hardcoded 1H Sword XP & Missing Gathering / Crafting Loops** | Greatswords, Spears, Daggers, and Bows still leveled `one_handed_sword` at `2.6 m` melee reach; Herbal Sanctuaries, Misty Lake Fishing Pier, Quarry Ore Veins, and Artisan Crafting (Blacksmith/Alchemist/Tailor/Butcher) had no live gameplay actions. | Add weapon-class skill routing (`two_handed_sword`, `dagger`, `spear`, `bow_archery` `18 m` reach), `C_GATHER_RESOURCE` at Sanctuaries/Pier/Quarry, and `CRAFT` recipes at village artisans while preserving strict `UUIDv7` + `NetSystemSum == 0` RMT conservation. |
+
+### 6.1 Revised Gathering, Crafting & Weapon-Class Loop Flowchart
+
+```mermaid
+flowchart LR
+    EXP["Explore Open World (Ring 1-3 & Dungeons)"] --> GATH{"Node Nearby? [G]"}
+    GATH -->|"Herbal Sanctuary"| HERB["Gather Crimson Bloodroot (+Herbalism XP)"]
+    GATH -->|"Misty Lake Pier / River"| FISH["Cast Line -> Catch River Fish (+Fishing XP & Rare Artifact)"]
+    GATH -->|"Foothill Quarry / Ruins"| MINE["Mine Raw Iron / Silver Ore (+Endurance XP)"]
+    GATH -->|"Slay 24 Monster Species"| LOOT["Physical Corpse: Weapons, Artifacts, Pelts, Meat & Ore"]
+
+    HERB --> ART["Return to Desa Pemula Artisans [G]"]
+    FISH --> ART
+    MINE --> ART
+    LOOT --> ART
+
+    ART -->|"Village Chief Mint"| MINT["MINT_ORE -> Audited Currency Injection"]
+    ART -->|"Blacksmith / Alchemist / Tailor / Butcher"| CRAFT["CRAFT (Consume UUIDv7 Inputs + Double-Entry Fee -> New Gear/Salve/Jerky)"]
+    CRAFT --> EQUIP["Equip [I]: Weapon Class Determines Combat Reach & Trained Skill!"]
+    EQUIP --> EXP
+```
+

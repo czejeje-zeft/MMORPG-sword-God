@@ -15,7 +15,7 @@ A hardcore, living-world **3D Anime-Fantasy Desktop MMORPG** built on a **100% f
    - **Double-Entry Immutable Ledger** (`sum(debits) == sum(credits)`), **`UUIDv7` Unique Item Serialization** (structurally anti-dupe), **Zero Magic Coin Faucets** (currency enters strictly via mined Copper/Silver/Gold Ore minted at the Village Mint), finite NPC wallets & inventories, real supply chains (players haul physical monster corpses to the Butcher → Restaurant cooks real meals!), dynamic pricing, and spoilage.
 3. **One-Time Character Uniqueness & Classless Focus Progression**:
    - Appearance & Innate Trait are locked permanently at creation (only 9 visible outfit/armor/weapon layers change in-world).
-   - **Zero locked classes**: 24 skills across 5 disciplines progress by doing (`Lv 1 → Lv 100`), with deep specialization driven by your 3 Core Focus slots, safe Dojo/Academy foundations (`Lv 0–25`), and **World-Capped Permadeath-Bound Unique Meta Skills**.
+   - **Zero locked classes**: 27 skills across 5 disciplines progress by doing (`Lv 1 → Lv 100`), with deep specialization driven by your 3 Core Focus slots, safe Dojo/Academy foundations (`Lv 0–25`), and **World-Capped Permadeath-Bound Unique Meta Skills**.
 4. **3-Channel Contextual Live Voice (IP-Safe Go Opus Relay)**:
    - **Party Voice**: Active for 2–6 player parties.
    - **Universal Open-World *"Request to Talk"***: Approaching any player (e.g., eating at the Restaurant to restore Energy) pops up an accept/decline toast; accepting seats them at your table and opens live voice — works everywhere in the world.
@@ -31,12 +31,13 @@ A hardcore, living-world **3D Anime-Fantasy Desktop MMORPG** built on a **100% f
 
 | Document | Contents |
 | :--- | :--- |
-| [`docs/00_MILESTONES_AND_SCHEDULE.md`](docs/00_MILESTONES_AND_SCHEDULE.md) | Master Milestone Roadmap & Schedules 0–6 with verification gates |
+| [`docs/00_MILESTONES_AND_SCHEDULE.md`](docs/00_MILESTONES_AND_SCHEDULE.md) | Master Milestone Roadmap & Schedules 0–15 with verification gates |
 | [`docs/01_World_Geography_Dungeons.md`](docs/01_World_Geography_Dungeons.md) | Volume 1: World Map, Village Districts, Outer Farms, Deep Forest & 3 Dungeons |
 | [`docs/02_RMT_Economy_Ledger_NPC_Society.md`](docs/02_RMT_Economy_Ledger_NPC_Society.md) | Volume 2: RMT Double-Entry Economy, Minting, Pricing Math & 156-NPC Society |
 | [`docs/03_Character_Skills_Combat_Progression.md`](docs/03_Character_Skills_Combat_Progression.md) | Volume 3: Uniqueness, Survival/Energy, Classless Focus Progression & Combat |
 | [`docs/04_Social_Voice_Law_Rest_Permadeath.md`](docs/04_Social_Voice_Law_Rest_Permadeath.md) | Volume 4: 3-Channel Voice, Witness/Knight Law, Safe Rest & Permadeath |
 | [`docs/05_Monsters_Ecosystem_Engine_Architecture.md`](docs/05_Monsters_Ecosystem_Engine_Architecture.md) | Volume 5: 24-Species Monster Ecology, Go Engine, Postgres Schema, Godot 4 & VPS |
+| [`docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md`](docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md) | Plan Audits, Master Game Flowcharts, 12 Customizable Avatars & 24 Monster Loot Atlas |
 | [`proto/protocol.md`](proto/protocol.md) | Shared Client-Server Wire Protocol & Opus Voice Relay Spec |
 
 ---

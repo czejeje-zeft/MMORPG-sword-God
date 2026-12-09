@@ -12,7 +12,7 @@
 flowchart LR
     M0["Milestone 0 (Schedule 0): Master Bible, Skills & v2 Repo Replacement"] --> M1["Milestone 1 (Schedule 1): Go Server Core, Spatial Grid, RMT Double-Entry Ledger, Safe Rest & Permadeath"]
     M1 --> M2["Milestone 2 (Schedule 2): 156-NPC Living Society/Economy, 24-Species Monster Ecosystem & Witness/Knight Law"]
-    M2 --> M3["Milestone 3 (Schedule 3): Classless 24-Skill Focus Engine, Parry/Sword-Skill Combat & 3-Channel Opus Voice Relay"]
+    M2 --> M3["Milestone 3 (Schedule 3): Classless 27-Skill Focus Engine, Parry/Sword-Skill Combat & 3-Channel Opus Voice Relay"]
     M3 --> M4["Milestone 4 (Schedule 4): Godot 4.3+ Seamless 3.5km² World, Desa Pemula Buildings, 3 Dungeons & One-Time Character Creator"]
     M4 --> M5["Milestone 5 (Schedule 5): Client-Server Full Gameplay, Request-to-Talk & Combat Voice UI, Combat/Trade/Motel/Academy UX"]
     M5 --> M6["Milestone 6 (Schedule 6): 100-Bot Full-World Stress Test, Security Audit & 1-Command VPS Deployment Bundle"]
@@ -21,6 +21,9 @@ flowchart LR
     M8 --> M9["Milestone 9 (Schedule 10): Full Live Server Gameplay, Loot/Artifacts/Weapons, Knight Pursuit & Skill DB"]
     M9 --> M10["Milestone 10 (Schedule 11): 12 Customizable Avatars, 9 Layers, 24 3D Monsters, Bridges, HLOD & Colliders"]
     M10 --> M11["Milestone 11 (Schedule 12): Full In-Game Trade/Loot/Skill/Journal/Duel UX & E2E Integration Verification"]
+    M11 --> M12["Milestone 12 (Schedule 13): Second-Pass Audit, World Overlap Fixes, Crafting/Gathering & Weapon-Skill Flowcharts"]
+    M12 --> M13["Milestone 13 (Schedule 14): Server Parity, Weapon-Class Skills & Bows, Open-World Gathering & Artisan Crafting"]
+    M13 --> M14["Milestone 14 (Schedule 15): Client 60+FPS Cache Fix, Unified Anim Pivot, Dynamic FPP Weapons, Potions/Craft UX & E2E"]
 ```
 
 ---
@@ -135,4 +138,33 @@ flowchart LR
     - Interactive modals for Corpse/Loot Drops, Restaurant/Motel/Butcher/Blacksmith/Market/Academy/Dojo, Bounty Board & Hall of the Fallen, plus floating Combat/Parry/Loot feedback.
   - **Verification Gate**: `go test -race -count=1 ./...`, `validate_godot_client.py`, `verify_heightmap_parity.py`, and full Go-Server live E2E simulation pass 100%.
   - **GitHub Deliverable**: Commit & push Schedule 12 to `origin/main`.
+
+---
+
+### Milestone 12 — Second-Pass Audit & Architecture Revision (World Overlap, FPS, Crafting & Weapon Skills)
+- **Schedule 13**:
+  - Audit Schedule 12 across `server/` and `client/` and resolve 9 concrete flaws: House #34 vs Windmill/Bakery coordinate overlap, missing server-side Bridge & Misty Lake Pier surface height parity, frozen avatar attachments (`_anim_pivot`), 20 Hz remote equipment node-rebuild FPS drain, static FPP sword viewmodel, missing `POTION` usage button in `DiegeticHUD`, premature Character Creator closing before `S_WELCOME`, hardcoded `one_handed_sword` XP on Greatsword/Spear/Dagger/Bow, and missing Open-World Gathering (`Herbal Sanctuaries`, `Misty Lake Pier Fishing`, `Foothill Quarry Mining`) + Village Artisan Crafting.
+  - Update `docs/06_GAME_FLOWCHARTS_AVATARS_LOOT_AND_AUDIT.md` and `proto/protocol.md` with the Gathering/Crafting & Weapon-Skill flowcharts and opcodes (`C_GATHER_RESOURCE`, `CRAFT`).
+  - **Verification Gate**: Consistent architectural spec & clean parity docs committed and pushed to `origin/main`.
+
+---
+
+### Milestone 13 — Server Gameplay Completeness: Surface Parity, Weapon-Class Skills, Gathering & Crafting
+- **Schedule 14**:
+  - Align `HouseholdPos` and relocate `MillBakeryRect` cleanly in `server/internal/world/heightmap.go` + add `MistyLakePierRect` and `SurfaceHeightAt` in `heightmap.go` and `player_sim.go`.
+  - Add weapon-class skill routing (`two_handed_sword`, `dagger`, `spear`, `bow_archery`, `one_handed_sword`, `shield_guard`) and ranged bow combat reach (`18 m`) in `economy/pricing.go`, `combat/engine.go`, and `net/server.go`.
+  - Add server-authoritative Open-World Gathering (`C_GATHER_RESOURCE` with `herbalism`/`fishing`/`mining` yields & cooldowns) and Artisan Crafting (`CRAFT` at Blacksmith, Alchemist, Tailor, Butcher) backed by `UUIDv7` item atomicity and double-entry RMT conservation.
+  - Allow direct Dojo wooden sparring & village self-defense/bounty strikes on `ORANGE_AGGRESSOR`/`RED_PLAYER` via `LMB`, and add full test coverage.
+  - **Verification Gate**: `go test -race -count=1 ./...` passes 100% with zero RMT conservation drift.
+  - **GitHub Deliverable**: Commit & push Schedule 14 to `origin/main`.
+
+---
+
+### Milestone 14 — Godot 3D Client Polish: 60+ FPS Cache, Unified Anim Pivot, Dynamic FPP Weapons & Crafting/Gathering UX
+- **Schedule 15**:
+  - Sync `WorldHeight.gd`, `DesaPemulaBuilder.gd` (48 homes aligned, Windmill relocated, road splatting, tree clearance around portals/sanctuaries/bridges), and `TerrainChunkStreamer.gd`.
+  - Refactor `CharacterAvatar.gd` with unified `_anim_pivot` (animating hair, 9 outfit layers, weapons, artifacts, and all 24 monster species together) and dirty-checked equipment/appearance caching to eliminate 20 Hz allocation churn.
+  - Upgrade `PlayerCameraController.gd` (live FPP weapon model switching + working slash tween), `CharacterCreatorUI.gd` (`anime_06` & `short_crop` preset parity, Randomize button, error-safe submit), `DiegeticHUD.gd` (`POTION` consume buttons, Crafting buttons, all 11 gear/artifact display, Restaurant Terrace & Gathering prompts), `NetworkClient.gd`, `MainGame.gd` (remote motion & 3D combat VFX), and `VerifyTour.gd`.
+  - **Verification Gate**: `go test -race -count=1 ./...`, `validate_godot_client.py`, `verify_heightmap_parity.py`, and live `sgo-server` E2E verification pass 100%.
+  - **GitHub Deliverable**: Commit & push Schedule 15 to `origin/main`.
 

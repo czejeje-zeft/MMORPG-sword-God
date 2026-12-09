@@ -20,12 +20,13 @@ All gameplay control messages travel as compact framed JSON/MessagePack over **W
 | `C_AUTH_HELLO` | `{ username, client_version }` | Authenticates/registers account; resumes living character + syncs bag/skills or emits `S_AUTH_STATUS { status: "NEEDS_CREATION" }`. |
 | `C_CREATE_CHARACTER` | `{ username, name, appearance, innate_trait, voice_profile }` | One-time locked creation; spawns character in *Desa Pemula* Central Plaza with starter outfit & weapon. |
 | `C_MOVE_INPUT` | `{ dir_x, dir_z, yaw, sprint, jump, stance }` | Validated at `20 Hz` against max speed, encumbrance, stamina & server heightmap/wall gates. |
-| `C_COMBAT_ACTION` | `{ action: "SLASH"|"HEAVY"|"PARRY"|"BLOCK"|"DODGE"|"SKILL", skill_id, dir_yaw, target_hint }` | Authoritative PvE/PvP hitbox, stamina/poise, `180 ms` parry window, Boss parry, wooden vs. lethal check, mob loot/corpse drops & skill XP. |
+| `C_COMBAT_ACTION` | `{ action: "SLASH"|"HEAVY"|"PARRY"|"BLOCK"|"DODGE"|"SKILL", skill_id, dir_yaw, target_hint }` | Authoritative PvE/PvP/Dojo hitbox, weapon-class reach (`18m` for bows), `180 ms` parry window, Boss parry, mob loot/corpse drops & skill XP. |
 | `C_DUEL_CHALLENGE` | `{ target_char_id, mode: "WOODEN_YIELD"|"STEEL_YIELD"|"LETHAL" }` | Starts 1v1 combat challenge; activates automatic `COMBAT_HOT_MIC`. |
-| `C_INTERACT_NPC` | `{ npc_id, action, payload }` | Inspect/Trade (buy/sell weapons, artifacts, outfits, food, butcher corpse), Restaurant order/seat, Motel lease/sleep, Academy seminar, Knight drill, Bounty/Monument view. |
+| `C_INTERACT_NPC` | `{ npc_id, action, payload }` | Inspect/Trade/Craft (`BUY`, `SELL_ITEM`, `SELL_CARCASS`, `MINT_ORE`, `CRAFT`), Restaurant order/seat, Motel lease/sleep, Academy seminar, Knight drill, Bounty/Monument view. |
+| `C_GATHER_RESOURCE` | `{ node_hint }` | Harvests `crimson_bloodroot` at Herbal Sanctuaries, catches fish at Misty Lake Pier/Emerald River, or mines Iron/Silver Ore at Foothill Quarry with cooldown & skill XP. |
 | `C_HARVEST_CORPSE` | `{ corpse_id, mode: "LOOT_ALL"|"FIELD_BUTCHER"|"CARRY_WHOLE"|"DROP_CARCASS" }` | Loots dropped UUIDv7 Weapons, Artifacts, Coin & Materials, field-butchers carcasses, or slings whole corpse on back. |
 | `C_EQUIP_ITEM` | `{ item_uuid, equip: true|false }` | Equips/unequips Weapons, 9-Layer Outfits/Armor & Artifacts, updating stats and visible avatar appearance for all nearby players. |
-| `C_USE_ITEM` | `{ item_uuid }` | Consumes food/drink/coagulant salve to restore Hunger, Thirst, Energy, Warmth, or stop bleeding. |
+| `C_USE_ITEM` | `{ item_uuid }` | Consumes food/drink/potion/coagulant salve to restore Hunger, Thirst, Energy, Warmth, HP, or stop bleeding. |
 | `C_SAFE_REST` | `{ mode: "MOTEL_SLEEP"|"RESTAURANT_BREAK"|"WAKE", room_or_table_id }` | Verifies paid Motel room lock or active Restaurant meal order before safe hibernation. |
 | `C_TALK_REQUEST` | `{ target_char_id }` | Checks `≤ 3.5 m`, not blocked, not on 60s decline cooldown → pushes `S_TALK_INCOMING`. |
 | `C_TALK_RESPONSE` | `{ session_id, accept: true|false }` | On `true`: assigns Restaurant chair (if seated) & opens live voice channel; on `false`: 60s cooldown. |
@@ -48,7 +49,7 @@ All gameplay control messages travel as compact framed JSON/MessagePack over **W
 | `S_TALK_INCOMING` | `{ session_id, from_id, from_name, context: "RESTAURANT_TABLE"|"OPEN_WORLD" }` | Displays non-intrusive `[Y] Accept / [N] Decline` popup. |
 | `S_DUEL_INVITE` | `{ from_id, from_name, mode }` | Optional 1v1 challenge banner (`[U]` accept). |
 | `S_VOICE_STATE` | `{ active_channels: [{ channel_id, mode: "PARTY"|"SOCIAL"|"COMBAT_HOT_MIC", peers[], seat_id }] }` | Controls client mic/audio routing & glowing **Live Combat Mic** indicator. |
-| `S_ECON_MENU` | `{ npc_id, npc_name, shop_type, npc_wallet_copper, items[], menu_dishes[], rooms[], bounties[], fallen[] }` | Real live physical stock & dynamic prices from NPC wallet/inventory, Motel desk, Dojo/Academy & Monuments. |
+| `S_ECON_MENU` | `{ npc_id, npc_name, shop_type, npc_wallet_copper, items[], recipes[], menu_dishes[], rooms[], bounties[], fallen[] }` | Real live physical stock, artisan crafting recipes & dynamic prices from NPC wallet/inventory, Motel desk, Dojo/Academy & Monuments. |
 | `S_SKILL_UPDATE` | `{ skill_id, level, xp, xp_next, focused, mastery_tier, leveled_up }` | Updates classless progression journal & level-up toast. |
 | `S_PERMADEATH` | `{ epitaph, cause_of_death, killer_name, days_survived, monument_id }` | Displays solemn epitaph screen & transitions to new One-Time Character Creation. |
 | `S_ERROR` | `{ code, message }` | Clear non-fatal notification (e.g., duplicate character name, insufficient funds/stamina, exiled Red Player). |
