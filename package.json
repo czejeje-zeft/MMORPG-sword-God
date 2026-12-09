@@ -1,0 +1,27 @@
+{
+  "name": "mmorpg-sword-god",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sword God Online: Chronicles of Aethelgard — SAO-inspired 3D Open-World Action MMORPG",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "server": "node server/index.js"
+  },
+  "dependencies": {
+    "three": "^0.174.0",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/three": "^0.174.0",
+    "@types/ws": "^8.18.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  }
+}
