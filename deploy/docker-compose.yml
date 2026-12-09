@@ -1,0 +1,43 @@
+# Sword God Online (v2) — VPS Deployment Stack (Tuned for 2 vCPU / 2 GB RAM < Rp 200k VPS)
+# Works on Oracle Cloud SG (Always Free ARM), Biznet Gio NEO Lite SS 2.2, and Vultr SG Hourly.
+
+services:
+  sgo-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: sgo-v2-server
+    restart: unless-stopped
+    ports:
+      - "7777:7777"
+    environment:
+      - SGO_ADDR=:7777
+      - SGO_DB_DSN=/srv/sgo/data/sgo_world.db
+    volumes:
+      - sgo_world_data:/srv/sgo/data
+    mem_limit: 512m
+
+  # Optional PostgreSQL 16 service tuned for 2 GB RAM VPS when upgrading beyond SQLite WAL
+  postgres:
+    image: postgres:16-alpine
+    container_name: sgo-v2-postgres
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sgo_world
+      POSTGRES_USER: sgo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_before_prod}
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=64MB
+      -c max_connections=60
+    volumes:
+      - sgo_pg_data:/var/lib/postgresql/data
+      - ../server/internal/store/schema_postgres.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    mem_limit: 640m
+
+volumes:
+  sgo_world_data:
+  sgo_pg_data:

@@ -51,3 +51,29 @@ A hardcore, living-world **3D Anime-Fantasy Desktop MMORPG** built on a **100% f
 ├── deploy/        # Docker, PostgreSQL 2GB Tuning & VPS Setup Scripts
 └── scripts/       # Automated Validation & Verification Utilities
 ```
+
+---
+
+## Quick Start
+
+### 1. Run the Go Authoritative Server Locally
+```bash
+cd server
+go test -race ./...          # Verify RMT Ledger, 156 NPCs, 24 Monsters, Law, Combat, Voice & 100-Player Soak
+go run ./cmd/sgo-server      # Starts :7777 WebSocket + IP-Safe Opus Voice Relay + /metrics
+```
+Check live server telemetry & RMT ledger audit:
+```bash
+curl http://127.0.0.1:7777/metrics
+```
+
+### 2. Launch the Godot 4.3+ Desktop Client
+1. Open [Godot 4.3+](https://godotengine.org/) (free & open-source).
+2. Import `client/project.godot` and press **F5** to launch `scenes/Main.tscn`.
+3. Create your permanent one-time character, toggle **360° Eye-Aligned TPP / True FPP** with `V`, attack/parry with `LMB / RMB`, cast Sword Skills with `Q / E / R / F`, and accept/decline open-world talk popups with `Y / N`.
+
+### 3. One-Command VPS Deployment (`< Rp 200.000` / 2 GB RAM)
+Designed for **Oracle Cloud SG (Always Free ARM)**, **Biznet Gio NEO Lite `SS 2.2`**, or **Vultr SG Hourly**:
+```bash
+bash deploy/setup-vps.sh
+```
