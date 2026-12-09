@@ -1,7 +1,30 @@
-node_modules/
-dist/
-.vite/
-*.log
+# Go server build & test artifacts
+server/bin/
+*.exe
+*.test
+*.out
+coverage.txt
+
+# Local SQLite databases & journals
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Godot 4 client cache & exports
+client/.godot/
+client/.import/
+client/builds/
+*.translation
+
+# Environment & secrets
+.env
+.env.local
+*.pem
+*.key
+
+# OS / IDE
 .DS_Store
-playwright-report/
-test-results/
+Thumbs.db
+.vscode/
+.idea/

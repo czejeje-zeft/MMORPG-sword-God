@@ -1,79 +1,53 @@
-# Sword God Online: Chronicles of Aethelgard (3D Open-World MMORPG)
+# Sword God Online (v2) — Realistic 3D Anime-Fantasy Desktop MMORPG
 
-An original **3D Open-World Action MMORPG** inspired by *Sword Art Online (SAO)* — built for smooth 60 FPS performance in modern browsers using **Three.js**, **TypeScript**, **Vite**, and an optional **Node.js WebSocket Multiplayer Server**.
+A hardcore, living-world **3D Anime-Fantasy Desktop MMORPG** built on a **100% free/open-source stack** (**Go 1.24 Authoritative Server + SQLite/PostgreSQL ACID RMT Ledger + Godot 4.3+ Vulkan Desktop Client**), engineered from Version 1 for `100` concurrent real players, bank-grade real-world economics, living NPC families, contextual voice chat, and true permadeath.
 
-> **Project Status**: **All Schedules (0–4) Complete & Verified**
-
----
-
-## Key Features Implemented
-
-- **3D Open-World Aincrad Realm (512m × 512m)**:
-  - **Town of Beginnings (*Sword Haven*)**: Cobblestone central plaza, Monument of Life fountain, Safe Zone barrier (`r = 50m`), Blacksmith Forge, Merchant Shop, Adventurer Guild Tavern, Citizen Cottages, Watchtowers & Gates, plus an **Enterable Player House** (`-28, 22`) with Bed (heal & save), Storage Chest, and Wardrobe Mirror!
-  - **Whispering Pine & Ancient Oak Forest**: Instanced pine & broadleaf/spirit trees, swaying wind grass, and Ranger Outpost.
-  - **Crystal Lake & Winding River**: Analytical riverbed & basin with animated water waves, rotating Riverside Watermill, Fishing Pier + Rowboat, Waterfall cliff, and two **Stone Arch Bridges** plus full swimming physics.
-  - **Sunken Ruins, Obsidian Highlands & Grand Labyrinth Citadel**: Towering boss arena housing Floor 1 Boss **Illfang the Kobold Lord**.
-  - **Dynamic Day/Night Skybox**: Floating Aincrad Floor 2 sky island, stars at dusk/night, and glowing town lanterns.
-- **12 Playable Character Archetypes + Deep Modular 3D Customization**:
-  - Pick from 12 Hero Presets (*Kuroha, Ashelia, Kaelen, Silvia, Ryuji, Lyra, Vexen, Freya, Thorne, Iris, Aegis, Sora*) and customize body build, 10 hairstyles, hair/skin/eye colors, 8 armor sets, 3-channel RGB dyes, headgear, and back accessories in the live 3D **Avatar Studio**.
-  - **14 Living AI Adventurers** patrol the world and can join your **Party (`[R]` Switch! combo attack)**.
-- **24 Distinct 3D Monster Species + Boss Phases**:
-  - Tier 1–4 monsters across Meadows, Forest, Lake, Ruins, and Highlands, plus Mini-Bosses (*Nepenthes Queen*, *Nicholas the Frost Sentinel*) and 3-Bar SAO Boss **Illfang the Kobold Lord** (draws his glowing Nodachi Katana in Phase 3!).
-- **18 Weapons, 12 Equippable Artifacts, 3D Loot Drops & Blacksmith `+1..+10`**:
-  - Monsters burst into SAO polygon shards and drop glowing 3D loot beams (`Col`, `Materials`, `Potions`, `Weapons`, `Artifacts`).
-  - Unlock **Dual Blades (`Starburst Stream`)** at Level 10 or by owning *Elucidator* + *Dark Repulser*.
-- **Story Quests, Guild Bounties, Web Audio SFX & Optional Multiplayer**:
-  - 6 Main Floor Quests + Repeatable Guild Bounty, procedural Web Audio SFX (`Mute/Unmute`), World Chat (`[Enter]`), `localStorage` save persistence, and optional WebSocket server (`npm run server`).
+> **Note**: The legacy v1 browser prototype has been replaced on `main` (preserved cleanly in earlier Git history).
 
 ---
 
-## Quick Start
+## Core Design Pillars
 
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Run in development mode
-npm run dev
-
-# 3. Optional: Launch Multiplayer WebSocket sync server (port 3001)
-npm run server
-
-# 4. Run unit tests & production build check
-npm test
-npm run build
-```
-
----
-
-## Controls
-
-| Action | Input |
-| :--- | :--- |
-| Move / Sprint | `W` `A` `S` `D` / `Shift` |
-| Dodge Roll | Tap `Shift` |
-| Jump / Swim Up | `Space` |
-| Light Attack (3-Hit Combo) | `Left Click` or `J` |
-| Guard / Timed Parry | Hold `Right Click` or `K` |
-| Sword Skills 1–4 | `1`, `2`, `3`, `4` |
-| Target Lock-On | `Tab` or `T` |
-| Party Switch! Attack | `R` |
-| Interact / Pickup Loot | `F` |
-| Potion / Teleport Crystal | `5` / `6` |
-| Panels (Gear, Map, Quests, Avatar) | `I`, `M`, `L`, `C` |
-| Toggle Mouse-Lock Action Cam | `V` (or Right-Drag / `Q` `E` to orbit) |
-| World Chat | `Enter` |
+1. **Seamless `3.5 km × 3.5 km` Anime-Fantasy World**:
+   - **`1 km × 1 km` Starter Village (*Desa Pemula*)**: Walled settlement with 4 gates, Central Plaza & Hall of the Fallen Memorial, Village Chief's Manor & Mint, **Knight Garrison & Training Center** (non-lethal wooden-weapon sparring), **Village School & Academy** (children attend daily; players take seminars), **Grand Market (*Pasar*)**, **Golden Hearth Restaurant**, **40-Room Traveler's Rest Motel**, Craftsmen Quarter, and **48 NPC Family Houses**.
+   - **`2.5 km × 2.5 km` Concentric Wilderness**: Outer Farmlands → Frontier Forest, Emerald River & Misty Lake → Deep Ancient Forest with unmapped **Hidden Herbal Sanctuaries** and **3 Open-World Hidden Dungeons**.
+2. **Future RMT-Ready Closed-Loop Economy (`156 Living NPCs`)**:
+   - **Double-Entry Immutable Ledger** (`sum(debits) == sum(credits)`), **`UUIDv7` Unique Item Serialization** (structurally anti-dupe), **Zero Magic Coin Faucets** (currency enters strictly via mined Copper/Silver/Gold Ore minted at the Village Mint), finite NPC wallets & inventories, real supply chains (players haul physical monster corpses to the Butcher → Restaurant cooks real meals!), dynamic pricing, and spoilage.
+3. **One-Time Character Uniqueness & Classless Focus Progression**:
+   - Appearance & Innate Trait are locked permanently at creation (only 9 visible outfit/armor/weapon layers change in-world).
+   - **Zero locked classes**: 24 skills across 5 disciplines progress by doing (`Lv 1 → Lv 100`), with deep specialization driven by your 3 Core Focus slots, safe Dojo/Academy foundations (`Lv 0–25`), and **World-Capped Permadeath-Bound Unique Meta Skills**.
+4. **3-Channel Contextual Live Voice (IP-Safe Go Opus Relay)**:
+   - **Party Voice**: Active for 2–6 player parties.
+   - **Universal Open-World *"Request to Talk"***: Approaching any player (e.g., eating at the Restaurant to restore Energy) pops up an accept/decline toast; accepting seats them at your table and opens live voice — works everywhere in the world.
+   - **Automatic PvP & 1v1 Duel Voice (`COMBAT_HOT_MIC`)**: Automatically opens live proximity voice between active combatants with zero popup delay.
+5. **Hardcore Law, Safe Rest & True Permadeath**:
+   - **No Magic Logout**: Rent a locked **Motel Room** (`SAFE_SLEEP_MOTEL`) or sit at the **Restaurant** (`SHORT_BREAK_RESTAURANT`); disconnecting anywhere else leaves your physical body vulnerable in the world!
+   - **Village Witness & Red Player (PK) Justice**: Real line-of-sight/hearing checks across `156` NPCs & players flag attackers Orange/Red, trigger Knight Squad pursuit, exile Red Players, and open 100% risk-free loot + Treasury bounties.
+   - **True Permadeath**: Reaching `0 HP` permanently erases the character, drops all carried items on a physical lootable corpse, and inscribes their name onto the **Hall of the Fallen** monument.
 
 ---
 
-## Planning Documentation (`docs/`)
+## Documentation & Milestones
 
 | Document | Contents |
 | :--- | :--- |
-| [01 — Concept & Game Flow](docs/01_CONCEPT_AND_GAME_FLOW.md) | Vision, SAO design pillars, game loop, UI architecture, & Mermaid flowcharts |
-| [02 — World & Environment](docs/02_WORLD_AND_ENVIRONMENT.md) | 512m² map blueprint, deterministic heightfield, river/lake math, enterable houses |
-| [03 — Avatar & Customization](docs/03_AVATAR_AND_CUSTOMIZATION.md) | Modular 3D rig hierarchy, 12 character presets, dye/outfit matrix, AI players & Party Switch |
-| [04 — Bestiary & Combat](docs/04_BESTIARY_AND_COMBAT.md) | Complete 24-monster table, AI state machine, Sword Skills, Parry, Boss phases |
-| [05 — Weapons, Artifacts & Economy](docs/05_WEAPONS_ARTIFACTS_ECONOMY.md) | 18 weapons, 12 artifacts, drop tables, Blacksmith +1..+10, quests, player housing |
-| [06 — Architecture & Performance](docs/06_ARCHITECTURE_AND_PERFORMANCE.md) | Folder structure, 60 FPS instancing/pooling budgets, spatial grid, WebSocket multiplayer |
-| [07 — Plan Review & Schedule](docs/07_PLAN_REVIEW_AND_SCHEDULE.md) | Critical design self-audit, revisions applied before coding, & GitHub push schedule |
+| [`docs/00_MILESTONES_AND_SCHEDULE.md`](docs/00_MILESTONES_AND_SCHEDULE.md) | Master Milestone Roadmap & Schedules 0–6 with verification gates |
+| [`docs/01_World_Geography_Dungeons.md`](docs/01_World_Geography_Dungeons.md) | Volume 1: World Map, Village Districts, Outer Farms, Deep Forest & 3 Dungeons |
+| [`docs/02_RMT_Economy_Ledger_NPC_Society.md`](docs/02_RMT_Economy_Ledger_NPC_Society.md) | Volume 2: RMT Double-Entry Economy, Minting, Pricing Math & 156-NPC Society |
+| [`docs/03_Character_Skills_Combat_Progression.md`](docs/03_Character_Skills_Combat_Progression.md) | Volume 3: Uniqueness, Survival/Energy, Classless Focus Progression & Combat |
+| [`docs/04_Social_Voice_Law_Rest_Permadeath.md`](docs/04_Social_Voice_Law_Rest_Permadeath.md) | Volume 4: 3-Channel Voice, Witness/Knight Law, Safe Rest & Permadeath |
+| [`docs/05_Monsters_Ecosystem_Engine_Architecture.md`](docs/05_Monsters_Ecosystem_Engine_Architecture.md) | Volume 5: 24-Species Monster Ecology, Go Engine, Postgres Schema, Godot 4 & VPS |
+| [`proto/protocol.md`](proto/protocol.md) | Shared Client-Server Wire Protocol & Opus Voice Relay Spec |
+
+---
+
+## Repository Structure
+
+```text
+├── docs/          # 5-Volume Master Design Bible + Milestones & Schedule
+├── proto/         # Shared Client-Server Wire Protocol Specification
+├── server/        # Go 1.24 Authoritative MMORPG Server & 100-Bot Load Tester
+├── client/        # Godot 4.3+ Realistic 3D Desktop MMORPG Client
+├── deploy/        # Docker, PostgreSQL 2GB Tuning & VPS Setup Scripts
+└── scripts/       # Automated Validation & Verification Utilities
+```
