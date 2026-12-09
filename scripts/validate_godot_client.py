@@ -16,8 +16,8 @@ def validate_gd(path: Path) -> list[str]:
         (r"\bKinematicBody3D\b", "Use CharacterBody3D in Godot 4"),
         (r"\bSpatial\b", "Use Node3D in Godot 4"),
         (r"\byield\s*\(", "Use await in Godot 4"),
-        (r"\bexport\s+var\b", "Use @export var in Godot 4"),
-        (r"\bonready\s+var\b", "Use @onready var in Godot 4"),
+        (r"(?<!@)\bexport\s+var\b", "Use @export var in Godot 4"),
+        (r"(?<!@)\bonready\s+var\b", "Use @onready var in Godot 4"),
     ]
     for idx, line in enumerate(lines, 1):
         stripped = line.split("#", 1)[0]
