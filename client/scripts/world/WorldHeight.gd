@@ -12,6 +12,23 @@ const FARM_OUTER_RADIUS: float = 750.0
 const FRONTIER_RADIUS: float = 1100.0
 const WATER_LEVEL_METERS: float = -1.2
 
+const BRIDGE_WEST_MIN_X: float = -960.0
+const BRIDGE_WEST_MAX_X: float = -800.0
+const BRIDGE_WEST_MIN_Z: float = -6.0
+const BRIDGE_WEST_MAX_Z: float = 6.0
+
+const BRIDGE_SOUTH_MIN_X: float = -1055.0
+const BRIDGE_SOUTH_MAX_X: float = -885.0
+const BRIDGE_SOUTH_MIN_Z: float = -466.0
+const BRIDGE_SOUTH_MAX_Z: float = -454.0
+
+const VILLAGE_GATES: Array[Vector2] = [
+	Vector2(0.0, 500.0),
+	Vector2(0.0, -500.0),
+	Vector2(500.0, 0.0),
+	Vector2(-500.0, 0.0),
+]
+
 static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
@@ -42,8 +59,45 @@ static func height_at(x: float, z: float) -> float:
 static func is_inside_village(x: float, z: float) -> bool:
 	return absf(x) <= VILLAGE_HALF_EXTENT and absf(z) <= VILLAGE_HALF_EXTENT
 
+static func is_on_bridge(x: float, z: float) -> bool:
+	if x >= BRIDGE_WEST_MIN_X and x <= BRIDGE_WEST_MAX_X and z >= BRIDGE_WEST_MIN_Z and z <= BRIDGE_WEST_MAX_Z:
+		return true
+	if x >= BRIDGE_SOUTH_MIN_X and x <= BRIDGE_SOUTH_MAX_X and z >= BRIDGE_SOUTH_MIN_Z and z <= BRIDGE_SOUTH_MAX_Z:
+		return true
+	return false
+
+static func bridge_deck_height_at(x: float, z: float) -> float:
+	if x >= BRIDGE_WEST_MIN_X and x <= BRIDGE_WEST_MAX_X and z >= BRIDGE_WEST_MIN_Z and z <= BRIDGE_WEST_MAX_Z:
+		var t: float = clampf((x - BRIDGE_WEST_MIN_X) / (BRIDGE_WEST_MAX_X - BRIDGE_WEST_MIN_X), 0.0, 1.0)
+		var h0: float = maxf(height_at(BRIDGE_WEST_MIN_X, 0.0), WATER_LEVEL_METERS + 1.4)
+		var h1: float = maxf(height_at(BRIDGE_WEST_MAX_X, 0.0), WATER_LEVEL_METERS + 1.4)
+		return lerpf(h0, h1, t) + sin(PI * t) * 2.4
+	if x >= BRIDGE_SOUTH_MIN_X and x <= BRIDGE_SOUTH_MAX_X and z >= BRIDGE_SOUTH_MIN_Z and z <= BRIDGE_SOUTH_MAX_Z:
+		var t2: float = clampf((x - BRIDGE_SOUTH_MIN_X) / (BRIDGE_SOUTH_MAX_X - BRIDGE_SOUTH_MIN_X), 0.0, 1.0)
+		var s0: float = maxf(height_at(BRIDGE_SOUTH_MIN_X, -460.0), WATER_LEVEL_METERS + 1.4)
+		var s1: float = maxf(height_at(BRIDGE_SOUTH_MAX_X, -460.0), WATER_LEVEL_METERS + 1.4)
+		return lerpf(s0, s1, t2) + sin(PI * t2) * 2.4
+	return height_at(x, z)
+
+static func surface_height_at(x: float, z: float) -> float:
+	var h: float = height_at(x, z)
+	if is_on_bridge(x, z):
+		return maxf(h, bridge_deck_height_at(x, z))
+	return h
+
 static func is_in_water(x: float, z: float) -> bool:
+	if is_on_bridge(x, z):
+		return false
 	return height_at(x, z) < WATER_LEVEL_METERS
+
+static func can_cross_village_wall(x0: float, z0: float, x1: float, z1: float) -> bool:
+	if is_inside_village(x0, z0) == is_inside_village(x1, z1):
+		return true
+	var mid := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+	for g in VILLAGE_GATES:
+		if mid.distance_to(g) <= 16.0:
+			return true
+	return false
 
 static func biome_at(x: float, z: float) -> String:
 	if is_inside_village(x, z):

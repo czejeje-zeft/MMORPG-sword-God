@@ -7,8 +7,10 @@ extends Node3D
 
 @export var active_radius_chunks: int = 1
 @export var chunk_subdivisions: int = 24
+@export var hlod_subdivisions: int = 6
 
 var _loaded_chunks: Dictionary = {} # Vector2i -> MeshInstance3D
+var _hlod_chunks: Dictionary = {}   # Vector2i -> MeshInstance3D
 var _water_plane: MeshInstance3D
 var _grass_multimesh: MultiMeshInstance3D
 var _sun_light: DirectionalLight3D
@@ -20,6 +22,7 @@ var _last_center_chunk: Vector2i = Vector2i(9999, 9999)
 func _ready() -> void:
 	_setup_sky_and_lighting()
 	_setup_pbr_splat_material()
+	_setup_outer_hlod_ring()
 	_setup_animated_river_water()
 	_setup_animated_grass_meadows()
 	update_around(Vector3.ZERO)
@@ -152,6 +155,14 @@ func update_world_clock(hour_of_day: float, weather: String) -> void:
 		_:
 			env.fog_density = 0.00048
 
+func _setup_outer_hlod_ring() -> void:
+	for cz in range(14):
+		for cx in range(14):
+			var key := Vector2i(cx, cz)
+			var hlod_node := _build_chunk_mesh(key, hlod_subdivisions)
+			_hlod_chunks[key] = hlod_node
+			add_child(hlod_node)
+
 func update_around(world_pos: Vector3) -> void:
 	var cx: int = int(floor((world_pos.x + WorldHeight.WORLD_HALF_SIZE) / WorldHeight.CHUNK_SIZE_METERS))
 	var cz: int = int(floor((world_pos.z + WorldHeight.WORLD_HALF_SIZE) / WorldHeight.CHUNK_SIZE_METERS))
@@ -168,7 +179,7 @@ func update_around(world_pos: Vector3) -> void:
 				continue
 			wanted[key] = true
 			if not _loaded_chunks.has(key):
-				var chunk_node := _build_chunk_mesh(key)
+				var chunk_node := _build_chunk_mesh(key, chunk_subdivisions)
 				_loaded_chunks[key] = chunk_node
 				add_child(chunk_node)
 
@@ -178,16 +189,20 @@ func update_around(world_pos: Vector3) -> void:
 			node.queue_free()
 			_loaded_chunks.erase(existing_key)
 
-func _build_chunk_mesh(key: Vector2i) -> MeshInstance3D:
+	for hkey in _hlod_chunks.keys():
+		var hnode: MeshInstance3D = _hlod_chunks[hkey]
+		hnode.visible = not wanted.has(hkey)
+
+func _build_chunk_mesh(key: Vector2i, subdiv: int = chunk_subdivisions) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var start_x: float = -WorldHeight.WORLD_HALF_SIZE + float(key.x) * WorldHeight.CHUNK_SIZE_METERS
 	var start_z: float = -WorldHeight.WORLD_HALF_SIZE + float(key.y) * WorldHeight.CHUNK_SIZE_METERS
-	var step: float = WorldHeight.CHUNK_SIZE_METERS / float(chunk_subdivisions)
+	var step: float = WorldHeight.CHUNK_SIZE_METERS / float(subdiv)
 
-	for gz in range(chunk_subdivisions):
-		for gx in range(chunk_subdivisions):
+	for gz in range(subdiv):
+		for gx in range(subdiv):
 			var x0: float = start_x + float(gx) * step
 			var z0: float = start_z + float(gz) * step
 			var x1: float = x0 + step

@@ -18,6 +18,19 @@ func _ready() -> void:
 	_build_48_family_houses()
 	_build_lantern_avenues()
 	_build_scenic_wilderness_trees_and_dungeons()
+	_build_bridges_pier_farmland_and_sanctuaries()
+
+func _add_box_collider(size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+	return body
 
 func _make_box(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = self, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -64,15 +77,20 @@ func _build_palisade_walls_and_gates() -> void:
 
 	for side in [-1.0, 1.0]:
 		_make_box(Vector3(seg_len, 6.8, 3.6), Vector3(-half + seg_len * 0.5, y + 3.4, side * half), stone_mat)
+		_add_box_collider(Vector3(seg_len, 7.2, 4.0), Vector3(-half + seg_len * 0.5, y + 3.4, side * half))
 		_make_box(Vector3(seg_len, 6.8, 3.6), Vector3(half - seg_len * 0.5, y + 3.4, side * half), stone_mat)
+		_add_box_collider(Vector3(seg_len, 7.2, 4.0), Vector3(half - seg_len * 0.5, y + 3.4, side * half))
 		_make_box(Vector3(3.6, 6.8, seg_len), Vector3(side * half, y + 3.4, -half + seg_len * 0.5), stone_mat)
+		_add_box_collider(Vector3(4.0, 7.2, seg_len), Vector3(side * half, y + 3.4, -half + seg_len * 0.5))
 		_make_box(Vector3(3.6, 6.8, seg_len), Vector3(side * half, y + 3.4, half - seg_len * 0.5), stone_mat)
+		_add_box_collider(Vector3(4.0, 7.2, seg_len), Vector3(side * half, y + 3.4, half - seg_len * 0.5))
 		_make_box(Vector3(28.0, 4.4, 5.8), Vector3(0.0, y + 7.8, side * half), timber_mat)
 		_make_box(Vector3(5.8, 4.4, 28.0), Vector3(side * half, y + 7.8, 0.0), timber_mat)
 		for sx in [-1.0, 1.0]:
 			var tx: float = sx * half
 			var tz: float = side * half
 			_make_box(Vector3(10.5, 14.5, 10.5), Vector3(tx, y + 7.25, tz), stone_mat)
+			_add_box_collider(Vector3(10.5, 14.5, 10.5), Vector3(tx, y + 7.25, tz))
 			_make_cyl(0.25, 8.2, 6.2, Vector3(tx, y + 17.5, tz), slate_mat)
 
 func _spawn_lamppost(pos: Vector3, yaw_deg: float = 0.0) -> void:
@@ -117,11 +135,14 @@ func _build_central_plaza_and_memorial() -> void:
 	_make_box(Vector3(7.6, 1.1, 3.8), Vector3(-24.0, my + 0.55, 22.0), stone)
 	_make_box(Vector3(4.2, 8.6, 1.4), Vector3(-24.0, my + 5.4, 22.0), obsidian)
 	_make_box(Vector3(4.6, 0.45, 1.7), Vector3(-24.0, my + 9.9, 22.0), gold)
+	_add_box_collider(Vector3(7.6, 9.5, 3.8), Vector3(-24.0, my + 4.7, 22.0))
+	_add_box_collider(Vector3(14.5, 5.0, 14.5), Vector3(0.0, y + 2.5, 0.0))
 	_add_landmark_sign("HALL OF THE FALLEN", Vector3(-24.0, my + 11.2, 22.0), Color(0.98, 0.86, 0.54))
 
 	# Real 3D CC0 Wooden Quest & Red Player Bounty Board
 	var by: float = WorldHeight.height_at(20.0, 18.0)
 	ModelLibrary.spawn_normalized("quest_board", 3.8, self, Vector3(20.0, by, 18.0), -160.0)
+	_add_box_collider(Vector3(3.4, 3.8, 1.4), Vector3(20.0, by + 1.9, 18.0), Vector3(0.0, -160.0, 0.0))
 	_add_landmark_sign("BOUNTY & QUEST BOARD", Vector3(20.0, by + 4.8, 18.0), Color(1.0, 0.58, 0.44))
 
 	# Authentic Medieval Wrought-Iron Lampposts around Fountain
@@ -137,6 +158,9 @@ func _build_civic_and_training_buildings() -> void:
 	ModelLibrary.spawn_normalized("house_half_timber", 18.0, self, Vector3(0.0, cy, 92.0), 180.0)
 	ModelLibrary.spawn_normalized("house_medieval", 14.5, self, Vector3(-24.0, cy, 96.0), 170.0)
 	ModelLibrary.spawn_normalized("house_medieval", 14.5, self, Vector3(24.0, cy, 96.0), -170.0)
+	_add_box_collider(Vector3(16.0, 12.0, 12.0), Vector3(0.0, cy + 6.0, 92.0))
+	_add_box_collider(Vector3(12.0, 10.0, 11.0), Vector3(-24.0, cy + 5.0, 96.0))
+	_add_box_collider(Vector3(12.0, 10.0, 11.0), Vector3(24.0, cy + 5.0, 96.0))
 	_add_landmark_sign("CHIEF'S MANOR & VILLAGE MINT", Vector3(0.0, cy + 20.5, 92.0))
 
 	# Knight Garrison & Open-Air Dojo Sparring Ring
@@ -154,6 +178,8 @@ func _build_civic_and_training_buildings() -> void:
 		_make_box(Vector3(1.2, 0.20, 0.20), Vector3(dx, dojo_y + 1.48, 192.0), oak_mat)
 	ModelLibrary.spawn_normalized("house_half_timber", 16.5, self, Vector3(224.0, dojo_y, 206.0), -145.0)
 	ModelLibrary.spawn_normalized("forge_blacksmith", 11.5, self, Vector3(158.0, dojo_y, 208.0), 145.0)
+	_add_box_collider(Vector3(13.0, 11.0, 11.0), Vector3(224.0, dojo_y + 5.5, 206.0), Vector3(0.0, -145.0, 0.0))
+	_add_box_collider(Vector3(10.0, 9.0, 9.0), Vector3(158.0, dojo_y + 4.5, 208.0), Vector3(0.0, 145.0, 0.0))
 	ModelLibrary.spawn_normalized("tree_pine", 14.0, self, Vector3(156.0, dojo_y, 158.0), 20.0)
 	_add_landmark_sign("KNIGHT TRAINING CENTER & DOJO", Vector3(190.0, dojo_y + 15.5, 205.0))
 
@@ -161,6 +187,8 @@ func _build_civic_and_training_buildings() -> void:
 	var sy: float = WorldHeight.height_at(-220.0, 185.0)
 	ModelLibrary.spawn_normalized("house_half_timber", 16.0, self, Vector3(-220.0, sy, 185.0), 150.0)
 	ModelLibrary.spawn_normalized("house_medieval", 13.0, self, Vector3(-244.0, sy, 190.0), 160.0)
+	_add_box_collider(Vector3(13.0, 11.0, 11.0), Vector3(-220.0, sy + 5.5, 185.0), Vector3(0.0, 150.0, 0.0))
+	_add_box_collider(Vector3(11.0, 9.0, 10.0), Vector3(-244.0, sy + 4.5, 190.0), Vector3(0.0, 160.0, 0.0))
 	ModelLibrary.spawn_normalized("tree_oak", 12.0, self, Vector3(-196.0, sy, 175.0), 10.0)
 	_add_landmark_sign("VILLAGE SCHOOL & ACADEMY", Vector3(-220.0, sy + 18.0, 185.0))
 
@@ -173,8 +201,11 @@ func _build_golden_hearth_restaurant_and_motel() -> void:
 
 	ModelLibrary.spawn_normalized("house_half_timber", 15.5, self, Vector3(-175.0, ry, -104.0), 0.0)
 	ModelLibrary.spawn_normalized("house_medieval", 12.5, self, Vector3(-198.0, ry, -102.0), 15.0)
+	_add_box_collider(Vector3(13.0, 10.0, 10.0), Vector3(-175.0, ry + 5.0, -104.0))
+	_add_box_collider(Vector3(10.5, 9.0, 9.5), Vector3(-198.0, ry + 4.5, -102.0), Vector3(0.0, 15.0, 0.0))
 	ModelLibrary.spawn_normalized("tree_oak", 11.5, self, Vector3(-152.0, ry, -98.0), 45.0)
 	ModelLibrary.spawn_normalized("stone_well", 3.4, self, Vector3(-156.0, ry, -78.0), 20.0)
+	_add_box_collider(Vector3(2.8, 3.0, 2.8), Vector3(-156.0, ry + 1.5, -78.0))
 	_add_landmark_sign("THE GOLDEN HEARTH RESTAURANT", Vector3(-175.0, ry + 17.5, -104.0), Color(1.0, 0.88, 0.56))
 
 	# Warm Oak Timber Outdoor Dining Terrace with low railings & Medieval Lampposts
@@ -205,6 +236,8 @@ func _build_golden_hearth_restaurant_and_motel() -> void:
 	var my: float = WorldHeight.height_at(-260.0, -215.0)
 	ModelLibrary.spawn_normalized("house_half_timber", 18.0, self, Vector3(-260.0, my, -215.0), 25.0)
 	ModelLibrary.spawn_normalized("house_medieval", 15.0, self, Vector3(-284.0, my, -220.0), 15.0)
+	_add_box_collider(Vector3(15.0, 12.0, 12.0), Vector3(-260.0, my + 6.0, -215.0), Vector3(0.0, 25.0, 0.0))
+	_add_box_collider(Vector3(12.5, 10.0, 10.5), Vector3(-284.0, my + 5.0, -220.0), Vector3(0.0, 15.0, 0.0))
 	_add_landmark_sign("TRAVELER'S REST MOTEL (40 ROOMS)", Vector3(-260.0, my + 20.0, -215.0))
 	for room in range(1, 41):
 		var floor_idx: int = (room - 1) / 14
@@ -220,6 +253,7 @@ func _build_grand_market_and_craftsmen() -> void:
 		var sz: float = -180.0 + float(s / 4) * 26.0
 		var sy: float = WorldHeight.height_at(sx, sz)
 		_make_box(Vector3(5.6, 1.05, 2.6), Vector3(sx, sy + 0.52, sz), oak_mat)
+		_add_box_collider(Vector3(5.8, 2.4, 2.8), Vector3(sx, sy + 1.2, sz))
 		for px in [-2.5, 2.5]:
 			for pz in [-1.1, 1.1]:
 				_make_box(Vector3(0.20, 3.2, 0.20), Vector3(sx + px, sy + 1.6, sz + pz), oak_mat)
@@ -228,11 +262,31 @@ func _build_grand_market_and_craftsmen() -> void:
 		canopy.roughness = 0.82
 		_make_box(Vector3(6.2, 0.28, 3.6), Vector3(sx, sy + 3.25, sz), canopy, self, Vector3(12.0, 0.0, 0.0))
 
-	# Craftsmen Quarter — Real CC0 Blacksmith Forge, Butcher, Alchemist, Bakery & Tannery
-	ModelLibrary.spawn_normalized("forge_blacksmith", 12.0, self, Vector3(345.0, WorldHeight.height_at(345.0, 65.0), 65.0), -90.0)
-	ModelLibrary.spawn_normalized("house_medieval", 11.5, self, Vector3(345.0, WorldHeight.height_at(345.0, -20.0), -20.0), -90.0)
-	ModelLibrary.spawn_normalized("house_half_timber", 12.5, self, Vector3(-340.0, WorldHeight.height_at(-340.0, -15.0), -15.0), 90.0)
-	ModelLibrary.spawn_normalized("house_medieval", 13.0, self, Vector3(260.0, WorldHeight.height_at(260.0, -295.0), -295.0), 0.0)
+	# Craftsmen Quarter — Clear of E/W avenues (Z != 0) matching heightmap.go
+	var y_forge: float = WorldHeight.height_at(345.0, 65.0)
+	ModelLibrary.spawn_normalized("forge_blacksmith", 12.0, self, Vector3(345.0, y_forge, 65.0), -90.0)
+	_add_box_collider(Vector3(10.5, 9.0, 10.5), Vector3(345.0, y_forge + 4.5, 65.0))
+	_add_landmark_sign("BLACKSMITH FORGE", Vector3(345.0, y_forge + 13.5, 65.0), Color(1.0, 0.72, 0.42))
+
+	var y_butcher: float = WorldHeight.height_at(345.0, -68.0)
+	ModelLibrary.spawn_normalized("house_medieval", 11.5, self, Vector3(345.0, y_butcher, -68.0), -90.0)
+	_add_box_collider(Vector3(10.0, 9.0, 9.5), Vector3(345.0, y_butcher + 4.5, -68.0))
+	_add_landmark_sign("BUTCHER & SMOKEHOUSE", Vector3(345.0, y_butcher + 13.0, -68.0), Color(0.98, 0.62, 0.56))
+
+	var y_alch: float = WorldHeight.height_at(-340.0, 68.0)
+	ModelLibrary.spawn_normalized("house_half_timber", 12.5, self, Vector3(-340.0, y_alch, 68.0), 90.0)
+	_add_box_collider(Vector3(10.5, 9.5, 10.0), Vector3(-340.0, y_alch + 4.7, 68.0))
+	_add_landmark_sign("ALCHEMIST APOTHECARY", Vector3(-340.0, y_alch + 13.5, 68.0), Color(0.56, 0.96, 0.72))
+
+	var y_mill: float = WorldHeight.height_at(260.0, -295.0)
+	ModelLibrary.spawn_normalized("house_medieval", 13.0, self, Vector3(260.0, y_mill, -295.0), 0.0)
+	_add_box_collider(Vector3(11.0, 10.0, 10.5), Vector3(260.0, y_mill + 5.0, -295.0))
+	_add_landmark_sign("WINDMILL & BAKERY", Vector3(260.0, y_mill + 14.0, -295.0))
+
+	var y_tanner: float = WorldHeight.height_at(425.0, -90.0)
+	ModelLibrary.spawn_normalized("house_half_timber", 11.8, self, Vector3(425.0, y_tanner, -90.0), -90.0)
+	_add_box_collider(Vector3(10.0, 9.0, 9.5), Vector3(425.0, y_tanner + 4.5, -90.0))
+	_add_landmark_sign("TANNERY & TAILOR GUILD", Vector3(425.0, y_tanner + 13.0, -90.0), Color(0.84, 0.78, 0.98))
 
 func _build_48_family_houses() -> void:
 	# Authentic Half-Timbered & Medieval Cottages across South, West & North Residential Quarters
@@ -247,7 +301,9 @@ func _build_48_family_houses() -> void:
 		var hy: float = WorldHeight.height_at(hx, hz)
 		var key := "house_half_timber" if hh % 2 == 0 else "house_medieval"
 		var yaw: float = 0.0 if hz < 0 else 180.0
-		ModelLibrary.spawn_normalized(key, 9.2 + float(hh % 3) * 1.4, self, Vector3(hx, hy, hz), yaw)
+		var house_h: float = 9.2 + float(hh % 3) * 1.4
+		ModelLibrary.spawn_normalized(key, house_h, self, Vector3(hx, hy, hz), yaw)
+		_add_box_collider(Vector3(7.6, house_h * 0.7, 7.0), Vector3(hx, hy + house_h * 0.35, hz))
 
 func _build_lantern_avenues() -> void:
 	for dist in range(-300, 301, 75):
@@ -324,11 +380,101 @@ func _build_scenic_wilderness_trees_and_dungeons() -> void:
 	cmmi.material_override = cmat
 	add_child(cmmi)
 
-	# 3 Open-World Hidden Dungeon Portals (Carved Castle Stone Archways)
+	# 3 Open-World Hidden Dungeon Portals (Carved Castle Stone Archways + Runes)
 	var stone_dark := ModelLibrary.get_pbr_material("castle_stone", 0.25, Color(0.55, 0.56, 0.58), 0.92)
 	var void_mat := StandardMaterial3D.new()
-	void_mat.albedo_color = Color(0.02, 0.02, 0.04)
-	for pos2 in [Vector2(-1340.0, 1290.0), Vector2(1380.0, -1220.0), Vector2(1260.0, 1410.0)]:
+	void_mat.albedo_color = Color(0.02, 0.02, 0.05)
+	void_mat.emission_enabled = true
+	void_mat.emission = Color(0.16, 0.08, 0.28)
+	var dungeons := [
+		{"pos": Vector2(-1340.0, 1290.0), "name": "DUNGEON: MOSSY ROOT-CATACOMB"},
+		{"pos": Vector2(1380.0, -1220.0), "name": "DUNGEON: GOBLIN WAR-WARREN"},
+		{"pos": Vector2(1260.0, 1410.0), "name": "DUNGEON: SUNKEN SILVER VAULT"},
+	]
+	for d in dungeons:
+		var pos2: Vector2 = d["pos"]
 		var y: float = WorldHeight.height_at(pos2.x, pos2.y)
-		_make_box(Vector3(12.0, 9.0, 8.0), Vector3(pos2.x, y + 4.5, pos2.y), stone_dark)
-		_make_box(Vector3(5.0, 6.2, 9.0), Vector3(pos2.x, y + 3.1, pos2.y), void_mat)
+		_make_box(Vector3(3.2, 9.0, 8.0), Vector3(pos2.x - 4.4, y + 4.5, pos2.y), stone_dark)
+		_make_box(Vector3(3.2, 9.0, 8.0), Vector3(pos2.x + 4.4, y + 4.5, pos2.y), stone_dark)
+		_make_box(Vector3(12.0, 2.4, 8.0), Vector3(pos2.x, y + 8.2, pos2.y), stone_dark)
+		_add_box_collider(Vector3(3.2, 9.0, 8.0), Vector3(pos2.x - 4.4, y + 4.5, pos2.y))
+		_add_box_collider(Vector3(3.2, 9.0, 8.0), Vector3(pos2.x + 4.4, y + 4.5, pos2.y))
+		_make_box(Vector3(5.4, 6.4, 0.8), Vector3(pos2.x, y + 3.2, pos2.y), void_mat)
+		_add_landmark_sign(str(d["name"]), Vector3(pos2.x, y + 11.2, pos2.y), Color(0.76, 0.64, 1.0))
+
+func _build_bridges_pier_farmland_and_sanctuaries() -> void:
+	var stone := ModelLibrary.get_pbr_material("castle_stone", 0.30, Color(0.84, 0.82, 0.78), 0.84)
+	var oak := ModelLibrary.get_pbr_material("wood_oak", 0.30, Color(0.70, 0.56, 0.42), 0.86)
+	var hay_mat := StandardMaterial3D.new()
+	hay_mat.albedo_color = Color(0.84, 0.72, 0.34)
+	hay_mat.roughness = 0.94
+
+	# Two Arched Emerald River Stone-Timber Bridges (exact parity with heightmap.go!)
+	_build_river_bridge(WorldHeight.BRIDGE_WEST_MIN_X, WorldHeight.BRIDGE_WEST_MAX_X, 0.0, stone, oak, "EMERALD WEST BRIDGE")
+	_build_river_bridge(WorldHeight.BRIDGE_SOUTH_MIN_X, WorldHeight.BRIDGE_SOUTH_MAX_X, -460.0, stone, oak, "CARAVAN RIVER BRIDGE")
+
+	# Misty Lake Fishing Pier jutting into (-815, -120) -> west toward Misty Lake
+	var pier_y: float = maxf(WorldHeight.height_at(-815.0, -120.0), WorldHeight.WATER_LEVEL_METERS + 1.1)
+	_make_box(Vector3(26.0, 0.42, 6.2), Vector3(-828.0, pier_y, -120.0), oak)
+	for px in [-817.0, -824.0, -831.0, -839.0]:
+		for pz in [-122.6, -117.4]:
+			_make_cyl(0.24, 0.28, 5.2, Vector3(px, pier_y - 2.2, pz), oak)
+	_spawn_lamppost(Vector3(-816.0, pier_y + 0.2, -117.4), 0.0)
+	_spawn_lamppost(Vector3(-840.0, pier_y + 0.2, -122.6), 180.0)
+	_add_landmark_sign("MISTY LAKE PIER", Vector3(-828.0, pier_y + 3.8, -120.0), Color(0.58, 0.88, 1.0))
+
+	# Outer Farmlands (Ring 1, radius ~555-700m): Barns, Hay Bales, Fences (clear of gates & bridges)
+	var farm_plots := [
+		Vector2(575.0, -240.0), Vector2(615.0, 260.0),
+		Vector2(-565.0, 290.0), Vector2(220.0, -610.0),
+		Vector2(-240.0, 610.0), Vector2(440.0, -560.0),
+	]
+	for idx in range(farm_plots.size()):
+		var fp: Vector2 = farm_plots[idx]
+		var fy: float = WorldHeight.height_at(fp.x, fp.y)
+		if idx % 2 == 0:
+			ModelLibrary.spawn_normalized("house_medieval", 10.5, self, Vector3(fp.x, fy, fp.y), float(idx * 45))
+			_add_box_collider(Vector3(8.5, 8.0, 8.0), Vector3(fp.x, fy + 4.0, fp.y))
+		_make_box(Vector3(2.8, 1.5, 1.8), Vector3(fp.x + 8.0, fy + 0.75, fp.y + 4.0), hay_mat)
+		_make_box(Vector3(2.8, 1.5, 1.8), Vector3(fp.x + 11.2, fy + 0.75, fp.y + 5.0), hay_mat)
+		_make_box(Vector3(16.0, 1.0, 0.22), Vector3(fp.x, fy + 0.5, fp.y + 12.0), oak)
+		_make_box(Vector3(0.22, 1.0, 16.0), Vector3(fp.x - 10.0, fy + 0.5, fp.y + 4.0), oak)
+
+	# 4 Hidden Herbal Sanctuaries inside Ring 3 Deep Forest
+	var orb_mat := StandardMaterial3D.new()
+	orb_mat.albedo_color = Color(0.28, 0.96, 0.54)
+	orb_mat.emission_enabled = true
+	orb_mat.emission = Color(0.20, 0.88, 0.45)
+	orb_mat.emission_energy_multiplier = 2.2
+	var sanctuaries := [
+		Vector2(-1280.0, -1160.0), Vector2(-920.0, 1380.0),
+		Vector2(980.0, 1290.0), Vector2(-1450.0, 420.0),
+	]
+	for sc in sanctuaries:
+		var sy: float = WorldHeight.height_at(sc.x, sc.y)
+		_make_cyl(6.2, 6.8, 0.45, Vector3(sc.x, sy + 0.22, sc.y), stone)
+		_make_cyl(0.45, 0.85, 3.2, Vector3(sc.x, sy + 1.8, sc.y), orb_mat)
+		_add_landmark_sign("HERBAL SANCTUARY", Vector3(sc.x, sy + 5.0, sc.y), Color(0.48, 0.98, 0.62))
+
+func _build_river_bridge(min_x: float, max_x: float, center_z: float, stone: Material, oak: Material, label: String) -> void:
+	var segs: int = 16
+	var dx: float = (max_x - min_x) / float(segs)
+	for i in range(segs):
+		var x0: float = min_x + float(i) * dx
+		var x1: float = x0 + dx
+		var xm: float = (x0 + x1) * 0.5
+		var y0: float = WorldHeight.bridge_deck_height_at(x0, center_z)
+		var y1: float = WorldHeight.bridge_deck_height_at(x1, center_z)
+		var ym: float = (y0 + y1) * 0.5
+		var slope_deg: float = rad_to_deg(atan2(y1 - y0, dx))
+		_make_box(Vector3(dx + 0.35, 0.55, 11.4), Vector3(xm, ym - 0.25, center_z), oak, self, Vector3(0.0, 0.0, slope_deg))
+		_make_box(Vector3(dx + 0.3, 1.05, 0.45), Vector3(xm, ym + 0.52, center_z - 5.5), stone, self, Vector3(0.0, 0.0, slope_deg))
+		_make_box(Vector3(dx + 0.3, 1.05, 0.45), Vector3(xm, ym + 0.52, center_z + 5.5), stone, self, Vector3(0.0, 0.0, slope_deg))
+		if i % 4 == 2:
+			_make_cyl(0.95, 1.15, 6.4, Vector3(xm, ym - 3.3, center_z - 3.6), stone)
+			_make_cyl(0.95, 1.15, 6.4, Vector3(xm, ym - 3.3, center_z + 3.6), stone)
+	var mid_x: float = (min_x + max_x) * 0.5
+	var mid_y: float = WorldHeight.bridge_deck_height_at(mid_x, center_z)
+	_spawn_lamppost(Vector3(min_x + 4.0, WorldHeight.bridge_deck_height_at(min_x + 4.0, center_z), center_z - 5.2), 0.0)
+	_spawn_lamppost(Vector3(max_x - 4.0, WorldHeight.bridge_deck_height_at(max_x - 4.0, center_z), center_z + 5.2), 180.0)
+	_add_landmark_sign(label, Vector3(mid_x, mid_y + 4.2, center_z), Color(0.94, 0.90, 0.72))
